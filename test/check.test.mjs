@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { planSchema } from "../src/plan.mjs";
@@ -39,7 +39,7 @@ test("점검한 계획만 저장하고 덮어쓰지 않는다", async () => {
   process.env.PUMASI_HOME = await mkdtemp(join(tmpdir(), "pumasi-"));
   await assert.rejects(recall("0123456789"), /먼저 부르세요/); await assert.rejects(recall("../../etc"), /올바르지/);
   const plan = await recall(await keep(good())); const a = await save(plan), b = await save(plan);
-  assert.match(await readFile(join(await trial(plan), "pieces/timer.md"), "utf8"), /시간 재기/);
+  const t = await trial(plan); assert.equal(t.piece.id, "timer"); assert.deepEqual((await readdir(join(t.dir, "pieces"))).sort(), ["timer.files", "timer.md"]);
   assert.notEqual(a, b); assert.equal((await saved()).length, 2);
   assert.match(await readFile(join(a, "pieces/view.md"), "utf8"), /게시자가 확인할 것/); assert.equal(await readFile(join(a, "pieces/timer.files"), "utf8"), "src/timer.js\n");
 });

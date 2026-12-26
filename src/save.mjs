@@ -80,8 +80,8 @@ export function render(plan) {
   return files;
 }
 
-async function write(dir, plan) {
-  for (const [rel, content] of Object.entries(render(plan))) {
+async function write(dir, files) {
+  for (const [rel, content] of Object.entries(files)) {
     const to = resolve(dir, rel);
     if (!to.startsWith(dir + sep)) throw new Error(`'${rel}'은 폴더 밖이에요.`);
     await mkdir(dirname(to), { recursive: true });
@@ -89,13 +89,22 @@ async function write(dir, plan) {
   }
   return dir;
 }
-export const trial = async (plan) => write(await mkdtemp(join(tmpdir(), `pumasi-${plan.slug}-`)), plan);
+/** 바로 시작할 수 있는 조각 가운데 가장 큰 것 */
+export const sample = (plan) => plan.pieces.filter((p) => !p.needs.length).reduce((a, p) => (p.tokens.max > a.tokens.max ? p : a));
+
+/** 게시자가 모든 조각을 미리 만들지 않도록 안내서를 하나만 넣는다. */
+export async function trial(plan) {
+  const piece = sample(plan), files = render(plan);
+  delete files["pumasi.json"];
+  for (const p of plan.pieces) if (p !== piece) { delete files[`pieces/${p.id}.md`]; delete files[`pieces/${p.id}.files`]; }
+  return { piece, dir: await write(await mkdtemp(join(tmpdir(), `pumasi-${plan.slug}-`)), files) };
+}
 
 export async function save(plan) {
   const base = join(home(), "projects");
   let dir = join(base, plan.slug);
   for (let i = 2; await exists(dir); i++) dir = join(base, `${plan.slug}-${i}`);
-  return write(dir, plan);
+  return write(dir, render(plan));
 }
 export async function saved() {
   const base = join(home(), "projects");

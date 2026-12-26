@@ -29,11 +29,12 @@ server.registerTool("pumasi_check", {
 
 server.registerTool("pumasi_trial", {
   title: "미리 해 볼 폴더", inputSchema: { check_id: z.string().describe("pumasi_check가 준 점검 번호") },
-  description: "점검을 통과한 계획으로 임시 폴더를 만든다. 시험 명령이 도는지, 조각 하나를 실제로 끝낼 수 있는지 여기서 해 본다. 게시자에게 보여 주기 전에 부른다.",
+  description: "점검을 통과한 계획으로 임시 폴더를 만든다. 시험 명령이 도는지, 도구가 고른 조각 하나를 실제로 끝낼 수 있는지 여기서 해 본다. 나머지 조각은 참여자의 몫이라 해 보지 않는다. 게시자에게 보여 주기 전에 부른다.",
 }, async ({ check_id }) => {
   try {
     const plan = await recall(check_id), cmds = [...new Set(plan.pieces.flatMap((p) => p.doneWhen.map((d) => d.command).filter(Boolean)))];
-    return say(`임시 폴더: ${await trial(plan)}${cmds.length ? `\n돌려 볼 시험:\n${cmds.map((c) => `- ${c}`).join("\n")}` : ""}`);
+    const { piece, dir } = await trial(plan);
+    return say(`임시 폴더: ${dir}\n해 볼 조각은 '${piece.title}'(pieces/${piece.id}.md) 하나예요. 이 조각만 끝내고 멈추세요. 나머지는 비어 있어서 시험에 실패하는 것이 정상이에요.${cmds.length ? `\n돌려 볼 시험:\n${cmds.map((c) => `- ${c}`).join("\n")}` : ""}`);
   } catch (e) { return say(e.message, true); }
 });
 
