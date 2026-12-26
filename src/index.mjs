@@ -44,7 +44,7 @@ server.registerTool("pumasi_save", {
   try {
     const plan = await recall(check_id);
     const dir = await save(plan);
-    return say(`'${plan.title}'을 준비했어요. 폴더: ${dir}\n아직 인터넷에 올라가지는 않았어요.`);
+    return say(`'${plan.title}' 준비를 마쳤어요. 폴더: ${dir}\n아직 인터넷에 올라가지는 않았어요.`);
   } catch (e) { return say(e.message, true); }
 });
 
