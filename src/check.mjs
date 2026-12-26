@@ -1,0 +1,125 @@
+// 나눈 계획을 프로그램으로 점검한다. 어떤 에이전트가 만들었든 결과가 같다.
+const FLOOR = 15; // 만 토큰. 실제로 잰 가장 작은 조각이 약 18만이었다.
+const key = (p) => p.normalize("NFC").replace(/^\.\//, "").toLowerCase();
+const RESERVED = /^(\.git|\.github|\.claude|pieces|submissions)(\/|$)|^(claude|agents|readme)\.md$|(^|\/)\.env/i;
+const NEEDS_EYES = /화면(을|에|에서)?\s*(띄|재|보|확인)|브라우저|눈으로|귀로|소리(를|가)?\s*(들|나는지)|스크린샷|실제 (휴대폰|기기)|사람(이|에게)\s*(보|확인|물어)/;
+const VAGUE = /적절|알아서|예쁘게|자연스럽|깔끔|완벽|보기 좋|충분히|웬만/;
+const COMMAND = /^(npm run [\w:-]+|node [\w\s./:=-]+|python3? [\w\s./:=-]+)$/;
+const SECRETS = [
+  [/\b01[016789][-. ]?\d{3,4}[-. ]?\d{4}\b/, "전화번호"],
+  [/\b\d{6}-[1-8]\d{6}\b/, "주민등록번호"],
+  [/[\w.+-]+@(?!example\.)[\w-]+\.[a-z]{2,}/i, "이메일 주소"],
+  [/\b(sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|xox[abp]-[\w-]{10,})/, "API 키"],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, "비밀 키"],
+  [/\b\w+:\/\/[^\s/:@]+:[^\s/@]+@/, "비밀번호가 든 접속 주소"],
+  [/(비밀번호|password|passwd)\s*[:=]\s*["']?[^\s"'<{]{4,}/i, "비밀번호"],
+];
+const HIDDEN = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]/u;
+
+function* strings(v, at = "") {
+  if (typeof v === "string") yield [at, v];
+  else if (Array.isArray(v)) for (let i = 0; i < v.length; i++) yield* strings(v[i], `${at}[${v[i]?.id ?? v[i]?.path ?? i}]`);
+  else if (v && typeof v === "object") for (const k in v) yield* strings(v[k], at ? `${at}.${k}` : k);
+}
+
+export function checkPlan(plan) {
+  const errors = [], warnings = [];
+  const bad = (m) => errors.push(m), hint = (m) => warnings.push(m);
+  const { pieces, shared, results, people } = plan;
+  const byId = new Map();
+  for (const p of pieces) { if (byId.has(p.id)) bad(`조각 id '${p.id}'가 두 번 나와요.`); byId.set(p.id, p); }
+
+  // 파일 이름
+  const everyPath = [...shared.map((s) => s.path), ...pieces.flatMap((p) => p.files), ...results.flatMap((r) => r.files)];
+  for (const p of new Set(everyPath)) {
+    if (!/^[\w.-]+(\/[\w.-]+)*$/.test(p) || p.split("/").includes("..")) bad(`'${p}': 영어로 된 상대 경로만 쓸 수 있어요.`);
+    else if (RESERVED.test(p)) bad(`'${p}': 품앗이가 쓰는 자리라 계획에 넣을 수 없어요.`);
+  }
+
+  // 겹치는 일, 빠진 일
+  const shareds = new Map();
+  for (const s of shared) { if (shareds.has(key(s.path))) bad(`공통 파일 '${s.path}'가 두 번 나와요.`); shareds.set(key(s.path), s); }
+  const maker = new Map();
+  for (const p of pieces) for (const f of p.files) {
+    const k = key(f), s = shareds.get(k);
+    if (maker.has(k)) bad(`'${f}'를 '${maker.get(k)}'와 '${p.id}'가 함께 고쳐요. 한 파일은 한 조각만 맡게 나누세요.`);
+    if (s && !s.placeholder) bad(`'${f}'는 공통 파일인데 '${p.id}' 조각이 고쳐요. 빈 껍데기라면 placeholder로 표시하세요.`);
+    maker.set(k, p.id);
+  }
+  for (const s of shared) if (s.placeholder && !maker.has(key(s.path))) bad(`빈 껍데기 '${s.path}'를 채울 조각이 없어요.`);
+  const inResult = new Set();
+  for (const r of results) for (const f of r.files) {
+    inResult.add(key(f));
+    if (!maker.has(key(f)) && !shareds.has(key(f))) bad(`결과물 '${r.name}'의 '${f}'를 맡은 조각이 없어요.`);
+  }
+  for (const p of pieces) if (!p.files.some((f) => inResult.has(key(f)))) hint(`'${p.title}'가 만드는 것이 최종 결과물에 없어요. 꼭 필요한 조각인가요?`);
+  if (pieces.length > 1 && !shared.some((s) => !s.placeholder)) bad("조각끼리의 약속이나 양식이 없어요. 합칠 때 어긋나지 않게 shared에 먼저 만드세요.");
+
+  // 순서
+  const depth = new Map(), visiting = new Set();
+  let loop = false;
+  const walk = (id) => {
+    if (depth.has(id)) return depth.get(id);
+    if (visiting.has(id)) { loop = true; return 0; }
+    visiting.add(id);
+    const d = 1 + Math.max(0, ...byId.get(id).needs.filter((n) => byId.has(n)).map(walk));
+    visiting.delete(id); depth.set(id, d); return d;
+  };
+  for (const p of pieces) for (const n of p.needs) if (!byId.has(n)) bad(`'${p.id}'가 기다리는 '${n}' 조각이 없어요.`);
+  const longest = Math.max(...pieces.map((p) => walk(p.id)));
+  if (loop) bad("조각끼리 서로 기다려서 아무도 시작할 수 없는 곳이 있어요.");
+  const ready = pieces.filter((p) => !p.needs.length).length;
+  if (!loop && ready < pieces.length / 2) hint(`바로 시작할 수 있는 조각이 ${pieces.length}개 가운데 ${ready}개뿐이에요. 약속을 먼저 정해 기다림을 줄일 수 있는지 보세요.`);
+  for (const p of pieces) for (const u of p.uses) {
+    const k = key(u), m = maker.get(k);
+    if (p.files.some((f) => key(f) === k)) continue;
+    if (m && m !== p.id && !p.needs.includes(m)) bad(`'${p.id}'가 '${m}' 조각의 '${u}'를 쓰는데 기다린다고 적지 않았어요. needs에 넣거나, 약속만 보고 할 수 있게 나누세요.`);
+    if (!m && !shareds.has(k)) bad(`'${p.id}'가 받을 '${u}'가 어디에도 없어요.`);
+  }
+
+  // 인원과 크기
+  if (people.min > people.max) bad("인원 범위가 거꾸로예요.");
+  else if (pieces.length < people.min || pieces.length > people.max) bad(`게시자가 ${people.min}~${people.max}명으로 정했는데 조각이 ${pieces.length}개예요. 자연스럽게 안 나뉘면 게시자에게 이유를 말하고 인원을 다시 정하세요.`);
+  const mids = pieces.map((p) => (p.tokens.min + p.tokens.max) / 2);
+  for (const p of pieces) if (p.tokens.min > p.tokens.max) bad(`'${p.id}'의 예상 토큰 범위가 거꾸로예요.`);
+  for (const p of pieces) if (p.tokens.min < FLOOR) bad(`'${p.id}'의 예상 토큰이 너무 적어요. 한 쪽짜리 글도 실제로는 18만쯤 들었어요. ${FLOOR}만 이상으로 잡으세요.`);
+  if (Math.max(...mids) / Math.min(...mids) > 2) hint("가장 큰 조각이 가장 작은 조각의 두 배를 넘어요. 더 고르게 나눌 수 있는지 보세요.");
+
+  // 끝나는 기준
+  const pkg = shareds.get("package.json");
+  let scripts = {};
+  if (pkg) try { scripts = JSON.parse(pkg.content).scripts ?? {}; } catch { bad("package.json을 읽을 수 없어요."); }
+  for (const p of pieces) {
+    for (const d of p.doneWhen) {
+      if (NEEDS_EYES.test(d.check)) bad(`'${p.id}'의 기준 "${d.check}"은 참여자의 에이전트가 확인할 수 없어서 제출이 막혀요. publisherChecks로 옮기세요.`);
+      if (VAGUE.test(d.check)) hint(`'${p.id}'의 기준 "${d.check}"은 사람마다 판단이 달라요. 숫자나 예, 아니요로 바꾸세요.`);
+      if (d.command) {
+        if (!COMMAND.test(d.command)) bad(`'${p.id}'의 명령 "${d.command}"은 쓸 수 없어요. npm run, node, python3 명령 하나만 쓰세요.`);
+        const run = d.command.match(/^npm run ([\w:-]+)$/);
+        if (run && !scripts[run[1]]) bad(`'${p.id}'의 시험 "${d.command}"이 공통 package.json에 없어요.`);
+        const file = d.command.match(/^(?:node|python3?) .*?([\w./-]+\.\w+)/);
+        if (file && !shareds.has(key(file[1])) && !p.files.some((f) => key(f) === key(file[1]))) bad(`'${p.id}'의 시험 파일 '${file[1]}'이 없어요.`);
+      }
+    }
+    if (plan.kind === "code" && !p.doneWhen.some((d) => d.command)) bad(`'${p.id}'는 코드 조각인데 자동 시험이 없어요.`);
+  }
+
+  // 섞이면 안 되는 것
+  for (const [at, s] of strings(plan)) {
+    for (const [re, what] of SECRETS) if (re.test(s)) bad(`${at}에 ${what}로 보이는 것이 있어요. 빼거나 가짜 값으로 바꾸세요.`);
+    if (HIDDEN.test(s)) bad(`${at}에 눈에 안 보이는 글자가 있어요.`);
+  }
+
+  const sum = (k) => pieces.reduce((a, p) => a + p.tokens[k], 0);
+  return { ok: !errors.length, errors: [...new Set(errors)], warnings: [...new Set(warnings)], stats: { count: pieces.length, ready, longest, min: sum("min"), max: sum("max") } };
+}
+
+export function preview(plan, r) {
+  const t = (p) => `${p.min}만~${p.max}만`;
+  return [
+    `**${plan.title}**`, plan.summary, "",
+    `${r.stats.count}명이 나눠서 해요. 전체 ${t(r.stats)} 토큰, 바로 시작할 수 있는 조각은 ${r.stats.ready}개예요.`, "",
+    "| 조각 | 하는 일 | 예상 토큰 | 먼저 끝나야 하는 조각 |", "|---|---|---|---|",
+    ...plan.pieces.map((p) => `| ${p.title} | ${p.ask} | ${t(p.tokens)} | ${p.needs.map((n) => plan.pieces.find((x) => x.id === n)?.title).join(", ") || "없음"} |`),
+  ].join("\n");
+}
