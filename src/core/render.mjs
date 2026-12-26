@@ -1,3 +1,4 @@
+import { planSchema } from "./plan.mjs";
 import { workflow } from "./workflow.mjs";
 
 /** 품앗이 웹앱 주소. 저장소의 자동 제출이 여기로 알린다. */
@@ -51,7 +52,8 @@ const rules = (plan) => `# 품앗이 작업 안내
 `;
 
 /** 계획 하나로 저장소의 모든 파일을 만든다. 웹앱도 같은 코드로 만들어 견주므로, 결과는 계획과 owner로만 정해진다. */
-export function render(plan, { owner } = {}) {
+export function render(input, { owner } = {}) {
+  const plan = planSchema.parse(input); // DB(jsonb)를 거치면 항목 순서가 바뀌므로 늘 같은 순서로 맞춘다
   const locked = plan.shared.filter((s) => !s.placeholder).map((s) => `Edit(/${s.path})`);
   const files = {
     "README.md": `# ${plan.title}\n\n${plan.summary}\n\n여러 사람이 한 조각씩 나누어 만들어요. 조각은 \`pieces/\`에 있어요.\n`,

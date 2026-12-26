@@ -61,3 +61,7 @@ test("남은 일 조각은 같은 파일을 이어서 고친다", () => {
   assert.deepEqual(checkPlan(p).errors, []);
   p.pieces[2].restOf = "view"; assert.match(checkPlan(p).errors.join(), /함께 고쳐요/);
 });
+test("항목 순서가 바뀐 계획도 똑같은 파일을 만든다", () => {
+  const flip = (v) => (Array.isArray(v) ? v.map(flip) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, flip(x)])) : v);
+  assert.deepEqual(render(flip(good()), { owner: "me" }), render(good(), { owner: "me" }));
+});
