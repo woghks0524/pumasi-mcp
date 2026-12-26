@@ -28,6 +28,7 @@ export const planShape = {
     })).min(1).describe("참여자의 에이전트가 클라우드 작업 공간에서 스스로 확인할 수 있는 것만"),
     publisherChecks: z.array(text("화면, 소리처럼 게시자 쪽이 직접 봐야 하는 것")).default([]),
     needs: z.array(z.string()).default([]).describe("먼저 끝나야 하는 조각 id"),
+    restOf: z.string().optional().describe("승인할 때 남은 일로 다시 올린 조각이면 원래 조각 id. 처음 나눌 때는 쓰지 않는다"),
     tokens: z.object({ min: z.number().int().positive(), max: z.number().int().positive() }).describe("예상 토큰. 만 단위. 35는 35만"),
   })).min(1),
 };

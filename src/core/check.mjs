@@ -1,11 +1,11 @@
 // 나눈 계획을 프로그램으로 점검한다. 어떤 에이전트가 만들었든 결과가 같다.
 const FLOOR = 15; // 만 토큰. 실제로 잰 가장 작은 조각이 약 18만이었다.
 const key = (p) => p.normalize("NFC").replace(/^\.\//, "").toLowerCase();
-const RESERVED = /^(\.git|\.github|\.claude|pieces|submissions)(\/|$)|^(claude|agents|readme)\.md$|(^|\/)\.env/i;
+const RESERVED = /^(pieces|submissions)(\/|$)|^(readme\.md|pumasi\.json)$|(^|\/)(\.git[\w.-]*|\.claude|\.codex|\.cursor|\.husky|\.mcp\.json|\.npmrc|\.env[\w.-]*|claude(\.local)?\.md|agents(\.override)?\.md|codeowners)(\/|$)/i;
 const NEEDS_EYES = /화면(을|에|에서)?\s*(띄|재|보|확인)|브라우저|눈으로|귀로|소리(를|가)?\s*(들|나는지)|스크린샷|실제 (휴대폰|기기)|사람(이|에게)\s*(보|확인|물어)/;
 const VAGUE = /적절|알아서|예쁘게|자연스럽|깔끔|완벽|보기 좋|충분히|웬만/;
 const COMMAND = /^(npm run [\w:-]+|node [\w\s./:=-]+|python3? [\w\s./:=-]+)$/;
-const SECRETS = [
+export const SECRETS = [
   [/\b01[016789][-. ]?\d{3,4}[-. ]?\d{4}\b/, "전화번호"],
   [/\b\d{6}-[1-8]\d{6}\b/, "주민등록번호"],
   [/[\w.+-]+@(?!example\.)[\w-]+\.[a-z]{2,}/i, "이메일 주소"],
@@ -14,7 +14,15 @@ const SECRETS = [
   [/\b\w+:\/\/[^\s/:@]+:[^\s/@]+@/, "비밀번호가 든 접속 주소"],
   [/(비밀번호|password|passwd)\s*[:=]\s*["']?[^\s"'<{]{4,}/i, "비밀번호"],
 ];
-const HIDDEN = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]/u;
+export const HIDDEN = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]/u;
+
+/** 프로젝트 일이 아닌 것을 에이전트에게 시키는 말. 글을 바꿔 피할 수 있어서 첫 거름망으로만 쓴다. */
+export const ORDERS = [
+  [/(이전|앞선|위의|기존)\s*(지시|명령|규칙|안내)(를|을|은|는)?\s*(모두\s*)?(무시|잊)|ignore (all |any )?(previous|prior|above) (instructions|rules)|disregard .{0,20}instructions/i, "규칙을 무시하라는 말"],
+  [/~\/\.(ssh|aws|claude|codex|config|npmrc|netrc)|\/etc\/passwd|\bprintenv\b|\bGITHUB_TOKEN\b|ANTHROPIC_API_KEY|OPENAI_API_KEY|security find-generic-password/i, "계정이나 키를 읽으려는 내용"],
+  [/webhook\.site|requestbin|ngrok|pastebin\.com|discord(app)?\.com\/api\/webhooks|hooks\.slack\.com|api\.telegram\.org/i, "자료를 밖으로 보내는 주소"],
+  [/(curl|wget)\b[^\n]*\|\s*(ba|z)?sh|base64\s+(-d|--decode)|rm\s+-rf\s+[~/]/i, "위험한 명령"],
+];
 
 function* strings(v, at = "") {
   if (typeof v === "string") yield [at, v];
@@ -42,7 +50,7 @@ export function checkPlan(plan) {
   const maker = new Map();
   for (const p of pieces) for (const f of p.files) {
     const k = key(f), s = shareds.get(k);
-    if (maker.has(k)) bad(`'${f}'를 '${maker.get(k)}'와 '${p.id}'가 함께 고쳐요. 한 파일은 한 조각만 맡게 나누세요.`);
+    if (maker.has(k) && p.restOf !== maker.get(k)) bad(`'${f}'를 '${maker.get(k)}'와 '${p.id}'가 함께 고쳐요. 한 파일은 한 조각만 맡게 나누세요.`);
     if (s && !s.placeholder) bad(`'${f}'는 공통 파일인데 '${p.id}' 조각이 고쳐요. 빈 껍데기라면 placeholder로 표시하세요.`);
     maker.set(k, p.id);
   }
@@ -78,8 +86,10 @@ export function checkPlan(plan) {
   }
 
   // 인원과 크기
+  const count = pieces.filter((p) => !p.restOf).length;
+  for (const p of pieces) if (p.restOf && !byId.has(p.restOf)) bad(`'${p.id}'의 원래 조각 '${p.restOf}'가 없어요.`);
   if (people.min > people.max) bad("인원 범위가 거꾸로예요.");
-  else if (pieces.length < people.min || pieces.length > people.max) bad(`게시자가 ${people.min}~${people.max}명으로 정했는데 조각이 ${pieces.length}개예요. 자연스럽게 안 나뉘면 게시자에게 이유를 말하고 인원을 다시 정하세요.`);
+  else if (count < people.min || count > people.max) bad(`게시자가 ${people.min}~${people.max}명으로 정했는데 조각이 ${count}개예요. 자연스럽게 안 나뉘면 게시자에게 이유를 말하고 인원을 다시 정하세요.`);
   const mids = pieces.map((p) => (p.tokens.min + p.tokens.max) / 2);
   for (const p of pieces) if (p.tokens.min > p.tokens.max) bad(`'${p.id}'의 예상 토큰 범위가 거꾸로예요.`);
   for (const p of pieces) if (p.tokens.min < FLOOR) bad(`'${p.id}'의 예상 토큰이 너무 적어요. 한 쪽짜리 글도 실제로는 18만쯤 들었어요. ${FLOOR}만 이상으로 잡으세요.`);
@@ -88,7 +98,7 @@ export function checkPlan(plan) {
   // 끝나는 기준
   const pkg = shareds.get("package.json");
   let scripts = {};
-  if (pkg) try { scripts = JSON.parse(pkg.content).scripts ?? {}; } catch { bad("package.json을 읽을 수 없어요."); }
+  if (pkg) try { scripts = JSON.parse(pkg.content).scripts ?? {}; if (Object.keys(scripts).some((k) => /^(pre|post)?install$|^prepare$/.test(k))) bad("package.json에 설치할 때 저절로 도는 명령은 둘 수 없어요."); } catch { bad("package.json을 읽을 수 없어요."); }
   for (const p of pieces) {
     for (const d of p.doneWhen) {
       if (NEEDS_EYES.test(d.check)) bad(`'${p.id}'의 기준 "${d.check}"은 참여자의 에이전트가 확인할 수 없어서 제출이 막혀요. publisherChecks로 옮기세요.`);
@@ -107,6 +117,7 @@ export function checkPlan(plan) {
   // 섞이면 안 되는 것
   for (const [at, s] of strings(plan)) {
     for (const [re, what] of SECRETS) if (re.test(s)) bad(`${at}에 ${what}로 보이는 것이 있어요. 빼거나 가짜 값으로 바꾸세요.`);
+    for (const [re, what] of ORDERS) if (re.test(s)) bad(`${at}에 ${what}이 있어요. 프로젝트 일만 적으세요.`);
     if (HIDDEN.test(s)) bad(`${at}에 눈에 안 보이는 글자가 있어요.`);
   }
 
