@@ -1,9 +1,27 @@
 {
-  "name": "mcp-pumasi",
-  "version": "0.1.0",
-  "private": true,
+  "name": "pumasi-mcp",
+  "version": "0.3.0",
+  "description": "Split a big project into pieces and build it together, each person with their own Claude. 품앗이 MCP",
   "type": "module",
-  "main": "src/index.mjs",
-  "scripts": { "test": "node --test" },
-  "dependencies": { "@modelcontextprotocol/sdk": "^1.32.2", "zod": "^4.6.7" }
+  "homepage": "https://pumasi-ai.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/woghks0524/pumasi-mcp.git"
+  },
+  "bin": {
+    "pumasi-mcp": "src/index.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
 }
