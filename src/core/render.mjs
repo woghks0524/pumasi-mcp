@@ -2,7 +2,7 @@ import { planSchema } from "./plan.mjs";
 import { workflow } from "./workflow.mjs";
 
 /** 품앗이 웹앱 주소. 저장소의 자동 제출이 여기로 알린다. */
-export const SITE = "https://pumasi-jjh.vercel.app";
+export const SITE = "https://pumasi-ai.vercel.app";
 const list = (a) => a.map((x) => `- ${x}`).join("\n");
 
 export function card(p, plan) {
