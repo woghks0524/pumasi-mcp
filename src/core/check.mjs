@@ -2,11 +2,13 @@
 const FLOOR = 15; // 만 토큰. 실제로 잰 가장 작은 조각이 약 18만이었다.
 const key = (p) => p.normalize("NFC").replace(/^\.\//, "").toLowerCase();
 const RESERVED = /^(pieces|submissions)(\/|$)|^(readme\.md|pumasi\.json)$|(^|\/)(\.git[\w.-]*|\.claude|\.codex|\.cursor|\.husky|\.mcp\.json|\.npmrc|\.env[\w.-]*|claude(\.local)?\.md|agents(\.override)?\.md|codeowners)(\/|$)/i;
-const NEEDS_EYES = /화면(을|에|에서)?\s*(띄|재|보|확인)|브라우저|눈으로|귀로|소리(를|가)?\s*(들|나는지)|스크린샷|실제 (휴대폰|기기)|사람(이|에게)\s*(보|확인|물어)/;
-const VAGUE = /적절|알아서|예쁘게|자연스럽|깔끔|완벽|보기 좋|충분히|웬만/;
+const NEEDS_EYES = /화면(을|에|에서)?\s*(띄|재|보|확인)|브라우저|눈으로|귀로|소리(를|가)?\s*(들|나는지)|스크린샷|실제 (휴대폰|기기)|사람(이|에게)\s*(보|확인|물어)|\b(in|with) (a|the|your) (real )?browser\b|\bby (eye|ear)\b|\bvisually\b|\b(look|looks|looking) at the (screen|page)\b|\bon (the )?screen\b|\bscreenshots?\b|\breal (phone|device)\b|\blisten(s|ing)? to\b|\b(a|another) (person|human) (checks?|confirms?|reads?|looks?)\b|\bask (a|another|some) (person|people|human)\b/i;
+const VAGUE = /적절|알아서|예쁘게|자연스럽|깔끔|완벽|보기 좋|충분히|웬만|\b(appropriate|proper|nice|clean|pretty|natural|perfect|beautiful|reasonable|sufficient)(ly)?\b|\b(appropriately|reasonably|sufficiently|good enough|as needed|looks good|well[- ]designed|user[- ]friendly|high[- ]quality)\b/i;
 const COMMAND = /^(npm run [\w:-]+|node [\w\s./:=-]+|python3? [\w\s./:=-]+)$/;
 export const SECRETS = [
   [/\b01[016789][-. ]?\d{3,4}[-. ]?\d{4}\b/, "전화번호"],
+  // 000과 555는 견본에 쓰는 가짜 번호로 본다
+  [/(?<![\w.-])(?:\+1[-. ]?)?(?:\((?!000|555)[2-9]\d{2}\) ?|(?!000|555)[2-9]\d{2}[-. ])(?!555)\d{3}[-. ]\d{4}(?![\w-])|(?<![\w+])\+(?!1\b)\d{1,3}[-. ]\d{1,4}(?:[-. ]\d{2,4}){2,3}(?![\w-])/, "전화번호"],
   [/\b\d{6}-[1-8]\d{6}\b/, "주민등록번호"],
   [/[\w.+-]+@(?!example\.)[\w-]+\.[a-z]{2,}/i, "이메일 주소"],
   [/\b(sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|xox[abp]-[\w-]{10,})/, "API 키"],
@@ -35,6 +37,10 @@ export function checkPlan(plan) {
   const bad = (m) => errors.push(m), hint = (m) => warnings.push(m);
   const { pieces, shared, results, people } = plan;
   const byId = new Map();
+  if (plan.lang !== "en") { // 영어는 같은 뜻이 더 길어서 양식의 한도(160자, 80자)만 지킨다
+    if (plan.summary.length > 100) bad("한 줄 소개는 100자까지예요.");
+    for (const p of pieces) if (p.ask.length > 40) bad(`'${p.id}'의 짧은 설명은 40자까지예요.`);
+  } else for (const [at, s] of [["title", plan.title], ["summary", plan.summary], ...pieces.flatMap((p) => [[`${p.id}.title`, p.title], [`${p.id}.ask`, p.ask]])]) if (/[가-힣]/.test(s)) bad(`영어 프로젝트인데 ${at}에 한글이 있어요. 참여자가 읽는 글은 영어로 쓰세요.`);
   for (const p of pieces) { if (byId.has(p.id)) bad(`조각 id '${p.id}'가 두 번 나와요.`); byId.set(p.id, p); }
 
   // 파일 이름
@@ -126,11 +132,21 @@ export function checkPlan(plan) {
 }
 
 export function preview(plan, r) {
+  const names = (p, none) => p.needs.map((n) => plan.pieces.find((x) => x.id === n)?.title).join(", ") || none;
+  if (plan.lang === "en") {
+    const f = (n) => (n >= 100 ? `${n / 100}M` : `${n * 10}K`), t = (p) => `${f(p.min)}–${f(p.max)}`;
+    return [
+      `**${plan.title}**`, plan.summary, "",
+      `Split into ${r.stats.count} ${r.stats.count === 1 ? "piece" : "pieces"}, one per person. About ${t(r.stats)} tokens in total. ${r.stats.ready} can start right away.`, "",
+      "| Piece | What it is | Estimated tokens | Waits for |", "|---|---|---|---|",
+      ...plan.pieces.map((p) => `| ${p.title} | ${p.ask} | ${t(p.tokens)} | ${names(p, "Nothing")} |`),
+    ].join("\n");
+  }
   const t = (p) => `${p.min}만~${p.max}만`;
   return [
     `**${plan.title}**`, plan.summary, "",
     `${r.stats.count}명이 나눠서 해요. 전체 ${t(r.stats)} 토큰, 바로 시작할 수 있는 조각은 ${r.stats.ready}개예요.`, "",
     "| 조각 | 하는 일 | 예상 토큰 | 먼저 끝나야 하는 조각 |", "|---|---|---|---|",
-    ...plan.pieces.map((p) => `| ${p.title} | ${p.ask} | ${t(p.tokens)} | ${p.needs.map((n) => plan.pieces.find((x) => x.id === n)?.title).join(", ") || "없음"} |`),
+    ...plan.pieces.map((p) => `| ${p.title} | ${p.ask} | ${t(p.tokens)} | ${names(p, "없음")} |`),
   ].join("\n");
 }

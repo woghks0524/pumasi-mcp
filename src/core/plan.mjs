@@ -5,8 +5,9 @@ const path = z.string().trim().min(1).describe("저장소 안의 상대 경로. 
 
 export const planShape = {
   slug: z.string().regex(/^[a-z][a-z0-9-]{2,40}$/).describe("영어 소문자 프로젝트 이름. 예: classroom-timer"),
+  lang: z.enum(["ko", "en"]).default("ko").describe("게시자와 이야기하는 언어. 영어면 en. 계획의 글도 이 언어로 쓴다. 저장소 안내와 조각 안내서가 이 언어로 나온다"),
   title: text("프로젝트 이름"),
-  summary: z.string().trim().min(1).max(100).describe("참여자가 볼 한 줄 소개. 무엇을 만드는지만 대강"),
+  summary: z.string().trim().min(1).max(160).describe("참여자가 볼 한 줄 소개. 무엇을 만드는지만 대강. 한국어 100자, 영어 160자까지"),
   kind: z.enum(["code", "document", "research", "other"]),
   people: z.object({ min: z.number().int().min(1), max: z.number().int().max(50) }).describe("게시자가 정한 인원. 조각 수가 이 안에 들어야 한다"),
   results: z.array(z.object({ name: text("최종 결과물"), files: z.array(path).min(1) })).min(1).describe("다 끝나면 손에 남는 것 전부. 조각보다 먼저 정한다"),
@@ -17,7 +18,7 @@ export const planShape = {
   pieces: z.array(z.object({
     id: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
     title: text("조각 이름"),
-    ask: z.string().trim().min(1).max(40).describe("참여자가 볼 짧은 설명"),
+    ask: z.string().trim().min(1).max(80).describe("참여자가 볼 짧은 설명. 한국어 40자, 영어 80자까지"),
     files: z.array(path).min(1).describe("이 조각만 만들거나 채우는 파일"),
     todo: z.array(text("할 일")).min(1),
     notTodo: z.array(text("하지 않는 일")).min(1),

@@ -8,6 +8,7 @@ import { checkPlan, preview } from "../src/core/check.mjs";
 import { keep, recall, trial } from "../src/save.mjs";
 import { render } from "../src/core/render.mjs";
 import { scan } from "../src/review.mjs";
+import { isSubmission } from "../src/core/workflow.mjs";
 
 const piece = (id, title, more = {}) => ({ id, title, ask: `${title} 만들기`, files: [`src/${id}.js`], todo: ["만들기"], notTodo: ["다른 조각"], uses: ["common/contract.md"], doneWhen: [{ check: "시험을 모두 통과한다", command: `npm run test:${id}` }], needs: [], tokens: { min: 25, max: 40 }, ...more });
 const good = () => planSchema.parse({
@@ -65,3 +66,20 @@ test("항목 순서가 바뀐 계획도 똑같은 파일을 만든다", () => {
   const flip = (v) => (Array.isArray(v) ? v.map(flip) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, flip(x)])) : v);
   assert.deepEqual(render(flip(good()), { owner: "me" }), render(good(), { owner: "me" }));
 });
+
+const enPiece = (id, title, more = {}) => piece(id, title, { ask: `Build the ${title.toLowerCase()} part so it works on its own`, todo: ["Build it"], notTodo: ["Other pieces"], doneWhen: [{ check: "All tests pass", command: `npm run test:${id}` }], ...more });
+const english = () => planSchema.parse({ ...good(), lang: "en", title: "Classroom timer", summary: "A timer for the classroom.", results: [{ name: "Web app", files: good().results[0].files }], shared: good().shared.map((s) => ({ ...s, purpose: "Shared", content: s.path.endsWith(".md") ? "# Contract" : s.content })), pieces: [enPiece("timer", "Timer"), enPiece("view", "Display", { needs: ["timer"], publisherChecks: ["The digits are readable from the back of the room"] })] });
+const failsEn = (change, re) => { const p = english(); change(p); assert.match(checkPlan(p).errors.join("\n"), re); };
+test("영어 계획은 저장소의 모든 글과 미리보기가 영어다", () => {
+  const p = english(), r = checkPlan(p); assert.deepEqual([r.errors, r.warnings], [[], []]);
+  for (const [path, text] of Object.entries({ ...render(p, { owner: "me" }), 미리보기: preview(p, r) })) assert.ok(!/[가-힣]/.test(text), `${path}: ${text.match(/.*[가-힣].*/)?.[0]}`);
+  assert.match(preview(p, r), /500K–800K tokens/); assert.match(render(p)["pieces/view.md"], /What the publisher will check/);
+  assert.ok(!Object.values(render(english(), { owner: "me" })).join().includes("undefined"));
+});
+test("언어를 안 적은 계획은 한국어다", () => { const { lang, ...old } = good(); assert.equal(lang, "ko"); assert.deepEqual(render(old, { owner: "me" }), render(good(), { owner: "me" })); });
+test("영어 계획의 글에 한글이 섞였다", () => failsEn((p) => { p.pieces[0].ask = "타이머 만들기"; }, /한글이 있어요/));
+test("짧은 설명의 길이", () => { fails((p) => { p.pieces[0].ask = "가".repeat(41); }, /40자/); assert.throws(() => planSchema.parse({ ...english(), summary: "a".repeat(161) })); });
+test("영어로 쓴 눈으로 볼 기준", () => { for (const c of ["The button is visible in the browser", "Take a screenshot of the page", "Another person confirms it reads well", "Listen to the alarm sound", "Colors are checked visually"]) failsEn((p) => p.pieces[0].doneWhen.push({ check: c }), /publisherChecks/); for (const c of ["The chapter has three headings", "Every function in the contract is exported", "The page has one h1"]) { const p = english(); p.pieces[0].doneWhen.push({ check: c }); assert.deepEqual(checkPlan(p).errors, []); } });
+test("영어로 쓴 모호한 기준", () => { for (const c of ["The code is clean", "It handles errors properly", "The text reads naturally"]) { const p = english(); p.pieces[0].doneWhen.push({ check: c }); assert.match(checkPlan(p).warnings.join(), /판단이 달라요/); } });
+test("외국 전화번호", () => { for (const s of ["Call (212) 456-7890", "+44 20 7946 0958", "415-234-5678"]) failsEn((p) => { p.shared[0].content = s; }, /전화번호/); for (const s of ["000-123-4567", "2027-05-14", "v1.2.3-4567", "1-2-3", "212-555-0123", "10 + 20 300 400"]) { const p = english(); p.shared[0].content = s; assert.deepEqual(checkPlan(p).errors, [], s); } });
+test("제출서 제목", () => { for (const t of ["제출: a", "[범위 확인 필요] 제출: a", "Submission: a", "[Out of scope] Submission: a"]) assert.ok(isSubmission(t, "a")); for (const t of ["제출: ab", "Submission: b", "x Submission: a", "a"]) assert.ok(!isSubmission(t, "a")); });

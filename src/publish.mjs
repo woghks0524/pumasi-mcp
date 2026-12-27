@@ -38,8 +38,8 @@ export async function publish(plan) {
       await write(dir, render(plan, { owner: me.login }));
       await git(dir, ["init", "-q", "-b", "main"]);
       await git(dir, ["add", "-A", "-f"]);
-      await git(dir, [...me.as, "commit", "-q", "-m", `품앗이 시작: ${plan.title}`]);
-      await gh("repo", "create", repo, "--public", "--source", dir, "--push", "--disable-wiki", "--description", `${plan.title} (품앗이)`);
+      await git(dir, [...me.as, "commit", "-q", "-m", `${plan.lang === "en" ? "Start Pumasi" : "품앗이 시작"}: ${plan.title}`]);
+      await gh("repo", "create", repo, "--public", "--source", dir, "--push", "--disable-wiki", "--description", `${plan.title} (${plan.lang === "en" ? "Pumasi" : "품앗이"})`);
     } finally { await rm(dir, { recursive: true, force: true }); }
   }
   await api(`repos/${repo}/actions/permissions/workflow`, "PUT", { default_workflow_permissions: "read", can_approve_pull_request_reviews: true });
@@ -70,7 +70,7 @@ export async function addRest(project, pieceId, rest) {
   if (rest.doneWhen) next.doneWhen = rest.doneWhen;
   plan.pieces.splice(plan.pieces.indexOf(from) + 1, 0, next);
   for (const p of plan.pieces) if (p !== next && p.needs.includes(pieceId)) p.needs.push(next.id);
-  const checked = checkPlan(plan);
+  const checked = checkPlan(plan), en = plan.lang === "en";
   if (!checked.ok) throw new Error(`남은 일이 점검을 통과하지 못했어요.\n- ${checked.errors.join("\n- ")}`);
 
   const me = await whoami(), dir = await mkdtemp(join(tmpdir(), "pumasi-rest-")), branch = `pumasi/${next.id}`;
@@ -80,10 +80,10 @@ export async function addRest(project, pieceId, rest) {
     await write(dir, Object.fromEntries(Object.entries(files).filter(([p]) => p === "pumasi.json" || p.startsWith("pieces/"))));
     await git(dir, ["checkout", "-q", "-B", branch]);
     await git(dir, ["add", "pumasi.json", "pieces"]);
-    await git(dir, [...me.as, "commit", "-q", "-m", `남은 일 다시 올리기: ${next.title}`]);
+    await git(dir, [...me.as, "commit", "-q", "-m", `${en ? "Remaining work" : "남은 일 다시 올리기"}: ${next.title}`]);
     await git(dir, ["push", "-q", "-f", "origin", branch]);
   } finally { await rm(dir, { recursive: true, force: true }); }
-  const url = await gh("pr", "create", "-R", project.repo, "--base", "main", "--head", branch, "--title", `남은 일: ${next.title}`, "--body", "승인하면서 남은 일을 새 조각으로 더해요.");
+  const url = await gh("pr", "create", "-R", project.repo, "--base", "main", "--head", branch, "--title", `${en ? "Remaining work" : "남은 일"}: ${next.title}`, "--body", en ? "Adds the work left over after approval as a new piece." : "승인하면서 남은 일을 새 조각으로 더해요.");
   await settle(() => gh("pr", "merge", url, "--squash", "--admin", "--delete-branch"));
   await settle(() => update(project.id, "plan", { plan }));
   return next;

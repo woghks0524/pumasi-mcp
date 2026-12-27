@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { HIDDEN, ORDERS, SECRETS } from "./core/check.mjs";
+import { isSubmission } from "./core/workflow.mjs";
 import { api, git, mirror } from "./gh.mjs";
 import { home } from "./save.mjs";
 import { update } from "./site.mjs";
@@ -28,7 +29,7 @@ export function scan(path, text) {
 
 /** 이 조각을 맡은 사람이 올린, 아직 열려 있는 제출 가운데 가장 새것 */
 export async function findSubmission(project, piece) {
-  const prs = (await api(`repos/${project.repo}/pulls?state=open&per_page=100`)).filter((p) => p.title.replace("[범위 확인 필요] ", "") === `제출: ${piece.key}` && p.head.repo?.full_name === project.repo);
+  const prs = (await api(`repos/${project.repo}/pulls?state=open&per_page=100`)).filter((p) => isSubmission(p.title, piece.key) && p.head.repo?.full_name === project.repo);
   for (const pr of prs.sort((a, b) => b.number - a.number)) {
     const { workflow_runs: runs } = await api(`repos/${project.repo}/actions/runs?head_sha=${pr.head.sha}&event=push`);
     const who = runs[0]?.actor?.login;
@@ -54,7 +55,7 @@ export async function tidy(project) {
 }
 /** 돌려보낸 뒤에 새로 올린 것이 있는지 */
 async function newer(project, pr) {
-  const notes = (await api(`repos/${project.repo}/issues/${pr.number}/comments?per_page=100`)).filter((c) => c.body.startsWith("돌려보냄:"));
+  const notes = (await api(`repos/${project.repo}/issues/${pr.number}/comments?per_page=100`)).filter((c) => c.body.startsWith("돌려보냄"));
   const last = notes.at(-1); if (!last) return true;
   const { workflow_runs: runs } = await api(`repos/${project.repo}/actions/runs?head_sha=${pr.sha}&event=push`);
   return runs.some((r) => r.created_at > last.created_at);
