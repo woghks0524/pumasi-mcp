@@ -11,6 +11,11 @@ export const planShape = {
   kind: z.enum(["code", "document", "research", "other"]),
   people: z.object({ min: z.number().int().min(1), max: z.number().int().max(50) }).describe("게시자가 정한 인원. 조각 수가 이 안에 들어야 한다"),
   results: z.array(z.object({ name: text("최종 결과물"), files: z.array(path).min(1) })).min(1).describe("다 끝나면 손에 남는 것 전부. 조각보다 먼저 정한다"),
+  finish: z.object({
+    test: z.string().trim().min(1).optional().describe("조각을 모두 합친 것을 확인하는 시험 명령. 예: npm run test:all"),
+    build: z.string().trim().min(1).optional().describe("흩어진 파일을 최종 파일로 묶는 명령. 예: node tools/build.mjs"),
+    files: z.array(path).default([]).describe("build가 새로 만드는 파일. 예: final/book.html"),
+  }).optional().describe("모든 조각이 끝나면 GitHub의 빈 기계에서 저절로 돌릴 것. 명령에 쓰는 파일은 shared에 둔다"),
   shared: z.array(z.object({
     path, purpose: text("무엇을 위한 파일인지"), content: text("파일 내용 전체"),
     placeholder: z.boolean().default(false).describe("조각 하나가 나중에 채울 빈 껍데기면 true"),

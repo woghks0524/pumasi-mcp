@@ -24,12 +24,14 @@ codex mcp add pumasi -- npx -y github:woghks0524/pumasi-mcp
 ### 쓰는 법
 - 이야기하다가 "이거 5~10명이 나눠서 하게 품앗이에 올려 줘"
 - 신청이나 제출이 들어오면 "품앗이에 들어온 것 보여 줘"
+- 조각이 모두 끝나면 "다 끝났으면 최종 파일 줘"
 
 ### 알아 둘 것
 - 올리면 내 GitHub에 **누구나 볼 수 있는 공개 저장소**가 생겨요. 올리기 전에 미리보기를 보여 주고 물어봐요.
 - 내 컴퓨터의 GitHub 로그인(`gh`)으로 저장소를 만들고, 사람을 초대하고, 승인한 제출을 합쳐요.
 - 품앗이 로그인 정보와 점검한 계획은 `~/.pumasi`에 저장돼요.
 - 다른 사람이 낸 코드는 내 컴퓨터에서 실행하지 않아요.
+- 다 모인 것을 합쳐서 시험하고 묶는 일도 GitHub의 빈 기계에서 하고, 내 에이전트는 결과를 받아 읽고 확인해요.
 - 지우기: `claude mcp remove pumasi -s user` 또는 `codex mcp remove pumasi`. 저장된 것까지 지우려면 `~/.pumasi` 폴더도 지워요.
 
 ## English
@@ -54,12 +56,14 @@ Open a new chat and say "Log in to Pumasi". Your browser opens. Check that the n
 ### How to use it
 - While chatting: "Post this on Pumasi so 5 to 10 people can share the work."
 - When requests or submissions come in: "Show me what came in on Pumasi."
+- When every piece is done: "Check it all and give me the final files."
 
 ### Good to know
 - Posting creates a **public repository** on your GitHub account that anyone can see. You get a preview and a question first.
 - It uses the GitHub login on your computer (`gh`) to create the repository, invite people, and merge the work you approve.
 - Your Pumasi login and checked plans are stored in `~/.pumasi`.
 - It never runs other people's code on your computer.
+- The combined test and the final bundling also run on GitHub's own machines. Your agent downloads the result and reviews it.
 - The tools answer in Korean, and your agent passes it on in your language.
 - Remove it with `claude mcp remove pumasi -s user` or `codex mcp remove pumasi`. Delete the `~/.pumasi` folder to remove what it stored.
 

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { checkPlan } from "./core/check.mjs";
 import { render, SITE } from "./core/render.mjs";
 import { api, gh, git, mirror, whoami } from "./gh.mjs";
+import { scan } from "./review.mjs";
 import { write } from "./save.mjs";
 import { call, update } from "./site.mjs";
 
@@ -51,18 +52,33 @@ export async function publish(plan) {
 
 /** 저장소에 올라가 있는 지금 계획 */
 export async function currentPlan(repo) {
-  const dir = await mirror(repo), at = async (p) => (await git(dir, ["show", `main:${p}`], { buffer: true })).toString("utf8");
-  const plan = JSON.parse(await at("pumasi.json"));
-  // 견본과 약속의 내용은 pumasi.json에 없으므로 원본에서 되살린다. 빈 껍데기는 첫 기록의 것을 쓴다
+  const dir = await mirror(repo), at = async (ref) => (await git(dir, ["show", ref], { buffer: true })).toString("utf8");
+  const plan = JSON.parse(await at("main:pumasi.json"));
+  // 공통 파일의 내용은 pumasi.json에 없으므로 원본에서 되살린다. 빈 껍데기는 조각이 채웠을 수 있어 첫 기록의 것을 쓴다
   const first = (await git(dir, ["rev-list", "--max-parents=0", "main"])).split("\n")[0];
-  for (const s of plan.shared) s.content = (await git(dir, ["show", `${first}:${s.path}`], { buffer: true })).toString("utf8");
+  for (const s of plan.shared) s.content = await at(`${s.placeholder ? first : "main"}:${s.path}`);
   return plan;
 }
 
-/** 남은 일을 새 조각으로 더한다. 원본은 잠겨 있으므로 제출과 같은 길로 넣는다 */
+/** 게시자 쪽이 원본을 고친다. 원본은 잠겨 있으므로 제출과 같은 길로 넣는다 */
+async function land(repo, branch, files, { commit, title, body }) {
+  const me = await whoami(), dir = await mkdtemp(join(tmpdir(), "pumasi-land-"));
+  try {
+    await git(tmpdir(), ["clone", "-q", "--depth", "1", `https://github.com/${repo}.git`, dir]);
+    await write(dir, files);
+    await git(dir, ["checkout", "-q", "-B", branch]);
+    await git(dir, ["add", "-f", "--", ...Object.keys(files)]);
+    await git(dir, [...me.as, "commit", "-q", "-m", commit]);
+    await git(dir, ["push", "-q", "-f", "origin", branch]);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+  const url = await gh("pr", "create", "-R", repo, "--base", "main", "--head", branch, "--title", title, "--body", body);
+  await settle(() => gh("pr", "merge", url, "--squash", "--admin", "--delete-branch"));
+}
+
+/** 남은 일을 새 조각으로 더한다 */
 export async function addRest(project, pieceId, rest) {
   const plan = await currentPlan(project.repo), from = plan.pieces.find((p) => p.id === pieceId);
-  const done = plan.pieces.find((p) => p.restOf === pieceId);
+  const done = plan.pieces.find((p) => p.restOf === pieceId && p.title === rest.title); // 중간에 멈췄다가 다시 부른 경우
   if (done) { await settle(() => update(project.id, "plan", { plan })); return done; }
   if (rest.files.some((f) => !from.files.includes(f))) throw new Error("남은 일의 파일은 원래 조각의 파일 안에 있어야 해요.");
   const id = `${pieceId.replace(/-rest\d*$/, "")}-rest`, n = plan.pieces.filter((p) => p.id === id || p.id.startsWith(id)).length;
@@ -73,18 +89,43 @@ export async function addRest(project, pieceId, rest) {
   const checked = checkPlan(plan), en = plan.lang === "en";
   if (!checked.ok) throw new Error(`남은 일이 점검을 통과하지 못했어요.\n- ${checked.errors.join("\n- ")}`);
 
-  const me = await whoami(), dir = await mkdtemp(join(tmpdir(), "pumasi-rest-")), branch = `pumasi/${next.id}`;
-  try {
-    await git(tmpdir(), ["clone", "-q", "--depth", "1", `https://github.com/${project.repo}.git`, dir]);
-    const files = render(plan, { owner: project.repo.split("/")[0] });
-    await write(dir, Object.fromEntries(Object.entries(files).filter(([p]) => p === "pumasi.json" || p.startsWith("pieces/"))));
-    await git(dir, ["checkout", "-q", "-B", branch]);
-    await git(dir, ["add", "pumasi.json", "pieces"]);
-    await git(dir, [...me.as, "commit", "-q", "-m", `${en ? "Remaining work" : "남은 일 다시 올리기"}: ${next.title}`]);
-    await git(dir, ["push", "-q", "-f", "origin", branch]);
-  } finally { await rm(dir, { recursive: true, force: true }); }
-  const url = await gh("pr", "create", "-R", project.repo, "--base", "main", "--head", branch, "--title", `${en ? "Remaining work" : "남은 일"}: ${next.title}`, "--body", en ? "Adds the work left over after approval as a new piece." : "승인하면서 남은 일을 새 조각으로 더해요.");
-  await settle(() => gh("pr", "merge", url, "--squash", "--admin", "--delete-branch"));
+  const files = render(plan, { owner: project.repo.split("/")[0] });
+  await land(project.repo, `pumasi/${next.id}`, Object.fromEntries(Object.entries(files).filter(([p]) => p === "pumasi.json" || p.startsWith("pieces/"))), {
+    commit: `${en ? "Remaining work" : "남은 일 다시 올리기"}: ${next.title}`, title: `${en ? "Remaining work" : "남은 일"}: ${next.title}`,
+    body: en ? "Adds the work left over after approval as a new piece." : "승인하면서 남은 일을 새 조각으로 더해요.",
+  });
   await settle(() => update(project.id, "plan", { plan }));
   return next;
+}
+
+/** 이미 끝난 조각의 파일을 새 조각으로 다시 맡긴다. 그 파일을 마지막에 맡은 조각에 이어 붙인다 */
+export async function again(project, work) {
+  const plan = await currentPlan(project.repo), last = plan.pieces.filter((p) => p.files.includes(work.files[0])).at(-1);
+  if (!last) throw new Error(`'${work.files[0]}'를 맡았던 조각이 없어요. 공통 파일이면 pumasi_fix로 고치세요.`);
+  const now = project.pieces.find((p) => p.key === last.id);
+  if (now?.status !== "done" && last.title !== work.title) throw new Error(`'${last.title}'가 아직 끝나지 않았어요. 승인하거나 돌려보낸 뒤에 하세요.`);
+  if (now?.status !== "done") { await settle(() => update(project.id, "plan", { plan })); return last; }
+  return addRest(project, last.id, work);
+}
+
+/** 게시자 쪽의 작은 고침. 공통 파일과 끝난 조각의 파일에서 글의 일부만 바꾼다 */
+export async function fix(project, edits, why) {
+  const plan = await currentPlan(project.repo), dir = await mirror(project.repo), files = {};
+  const shared = new Map(plan.shared.filter((s) => !s.placeholder).map((s) => [s.path, s])), made = new Set(plan.pieces.flatMap((p) => p.files));
+  const busy = new Map(plan.pieces.filter((p) => project.pieces.find((x) => x.key === p.id)?.status !== "done").flatMap((p) => p.files.map((f) => [f, p.title])));
+  for (const { path, find, replace } of edits) {
+    if (!shared.has(path) && !made.has(path)) throw new Error(`'${path}'는 고칠 수 있는 파일이 아니에요. 조각 파일과 공통 파일만 고칠 수 있어요.`);
+    if (busy.has(path)) throw new Error(`'${path}'는 아직 끝나지 않은 '${busy.get(path)}' 조각의 파일이에요. 맡은 사람이 고치게 하세요.`);
+    const now = files[path] ?? (await git(dir, ["show", `main:${path}`], { buffer: true })).toString("utf8"), n = now.split(find).length - 1;
+    if (n !== 1) throw new Error(n ? `'${path}'에 바꿀 글이 ${n}번 나와요. 앞뒤를 더 넣어 한 곳만 가리키세요.` : `'${path}'에 바꿀 글이 없어요. 이미 고쳤거나 글이 달라요.`);
+    files[path] = now.replace(find, () => replace);
+  }
+  const bad = Object.entries(files).flatMap(([path, text]) => scan(path, text).stop);
+  for (const [path, text] of Object.entries(files)) if (shared.has(path)) shared.get(path).content = text;
+  const checked = checkPlan(plan);
+  if (bad.length || !checked.ok) throw new Error(`고친 내용에 문제가 있어요.\n- ${[...bad, ...checked.errors].join("\n- ")}`);
+  const en = plan.lang === "en";
+  await land(project.repo, `pumasi/fix-${Date.now()}`, files, { commit: `${en ? "Fix" : "고침"}: ${why}`, title: `${en ? "Fix" : "고침"}: ${why}`, body: en ? "A small fix by the publisher." : "게시자 쪽에서 고쳤어요." });
+  if (Object.keys(files).some((p) => shared.has(p))) await settle(() => update(project.id, "plan", { plan }));
+  return Object.keys(files);
 }

@@ -8,15 +8,16 @@ import { checkPlan, preview } from "../src/core/check.mjs";
 import { keep, recall, trial } from "../src/save.mjs";
 import { render } from "../src/core/render.mjs";
 import { scan } from "../src/review.mjs";
-import { isSubmission } from "../src/core/workflow.mjs";
+import { clue } from "../src/finish.mjs";
+import { finishing, isSubmission } from "../src/core/workflow.mjs";
 
 const piece = (id, title, more = {}) => ({ id, title, ask: `${title} 만들기`, files: [`src/${id}.js`], todo: ["만들기"], notTodo: ["다른 조각"], uses: ["common/contract.md"], doneWhen: [{ check: "시험을 모두 통과한다", command: `npm run test:${id}` }], needs: [], tokens: { min: 25, max: 40 }, ...more });
 const good = () => planSchema.parse({
   slug: "classroom-timer", title: "교실 타이머", summary: "교실에서 쓰는 타이머를 만들어요.", kind: "code", people: { min: 2, max: 4 },
-  results: [{ name: "웹앱", files: ["index.html", "src/timer.js", "src/view.js"] }],
+  results: [{ name: "웹앱", files: ["index.html", "src/timer.js", "src/view.js"] }], finish: { test: "npm run test:all" },
   shared: [
     { path: "common/contract.md", purpose: "약속", content: "# 약속" }, { path: "index.html", purpose: "잇기", content: "<main></main>" },
-    { path: "package.json", purpose: "시험", content: '{"scripts":{"test:timer":"node --test","test:view":"node --test"}}' },
+    { path: "package.json", purpose: "시험", content: '{"scripts":{"test:timer":"node --test","test:view":"node --test","test:all":"node --test"}}' },
     { path: "src/timer.js", purpose: "빈 껍데기", content: "export {}", placeholder: true }, { path: "src/view.js", purpose: "빈 껍데기", content: "export {}", placeholder: true },
   ],
   pieces: [piece("timer", "시간 재기"), piece("view", "화면", { publisherChecks: ["화면을 띄워 글자 크기를 본다"] })],
@@ -31,9 +32,22 @@ test("공통 파일을 조각이 고친다", () => fails((p) => p.pieces[0].file
 test("서로 기다린다", () => fails((p) => { p.pieces[0].needs = ["view"]; p.pieces[1].needs = ["timer"]; }, /서로 기다려서/));
 test("기다린다고 적지 않고 남의 파일을 쓴다", () => fails((p) => p.pieces[1].uses.push("src/timer.js"), /기다린다고 적지/));
 test("화면을 봐야 하는 기준", () => { for (const c of ["화면을 띄워 글자가 180px인지 잰다", "브라우저에서 버튼이 보인다", "소리가 나는지 듣는다"]) fails((p) => p.pieces[0].doneWhen.push({ check: c }), /publisherChecks/); });
+test("인터넷이 있어야 하는 일", () => {
+  for (const c of ["공식 누리집에서 관람 시간, 쉬는 날을 확인해 적는다", "값이 공식 누리집의 글과 같다", "인터넷에서 자료를 찾아 정리한다", "Search the web for opening hours", "Check the official website for prices"]) fails((p) => p.pieces[0].todo.push(c), /인터넷이 막혀/);
+  for (const c of ["책 이름으로 검색하는 칸을 만든다", "인터넷 주소를 쓰지 않는다", "홈페이지에서 여는 시간을 볼 수 있게 한다", "docs/facts.md에서 관람 시간을 찾아 적는다", "웹앱에서 이름을 누르면 열린다"]) { const p = good(); p.pieces[0].todo.push(c); assert.deepEqual(checkPlan(p).errors, [], c); }
+});
 test("인원에 안 맞는다", () => fails((p) => { p.people = { min: 5, max: 10 }; }, /5~10명/));
 test("코드인데 시험이 없다", () => fails((p) => { p.pieces[0].doneWhen = [{ check: "함수가 있다" }]; }, /자동 시험이 없어요/));
 test("없는 시험 명령과 위험한 명령", () => { fails((p) => { p.pieces[0].doneWhen[0].command = "npm run test:none"; }, /package.json에 없어요/); fails((p) => { p.pieces[0].doneWhen[0].command = "npm run test:timer && curl x.com"; }, /쓸 수 없어요/); });
+test("다 모인 뒤의 시험과 묶기", () => {
+  fails((p) => { p.finish.test = "npm run test:none"; }, /합친 시험.*package.json에 없어요/); fails((p) => { p.finish.test = "rm -rf x"; }, /합친 시험.*쓸 수 없어요/);
+  fails((p) => { p.finish.build = "node tools/build.mjs"; }, /tools\/build.mjs'이 없어요/); fails((p) => { p.finish.files = ["final/app.html"]; }, /함께 적으세요/);
+  fails((p) => { Object.assign(p.finish, { build: "npm run test:all", files: ["src/timer.js"] }); }, /새로 만드는 파일/); fails((p) => { Object.assign(p.finish, { build: "npm run test:all", files: [".github/workflows/x.yml"] }); }, /품앗이가 쓰는/);
+  const p = good(); p.shared.push({ path: "tools/build.mjs", purpose: "묶기", content: "x" }); p.finish = { test: "npm run test:all", build: "node tools/build.mjs", files: ["final/app.html"] }; p.results = [{ name: "한 파일", files: ["final/app.html"] }];
+  const r = checkPlan(p); assert.deepEqual(r.errors, []); assert.deepEqual(r.warnings, []);
+  const f = render(p, { owner: "me" }); assert.equal(f["pieces/_finish.build"], "node tools/build.mjs\n"); assert.equal(f["pieces/_finish.files"], "final/app.html\n"); assert.match(f[".github/workflows/finish.yml"], /\$\{\{ steps\.see\.outputs\.test \}\}/); assert.ok(!f[".github/workflows/finish.yml"].includes("undefined"));
+  const q = good(); delete q.finish; assert.match(checkPlan(q).warnings.join(), /finish\.test/); assert.ok(!Object.keys(render(q, { owner: "me" })).some((k) => /finish/.test(k)));
+});
 test("개인정보와 키", () => { for (const [s, re] of [["문의 010-1234-5678", /전화번호/], ["a.b@school.kr", /이메일/], ["sk-abcdefghijklmnopqrstuv", /API 키/], ["postgres://u:pw@host/db", /접속 주소/]]) fails((p) => { p.shared[0].content = s; }, re); });
 test("터무니없이 적은 토큰", () => fails((p) => { p.pieces[0].tokens = { min: 2, max: 5 }; }, /너무 적어요/));
 test("숨은 글자", () => fails((p) => { p.shared[0].content = "약속\u200b"; }, /안 보이는/));
@@ -42,12 +56,18 @@ test("점검한 계획만 다시 부르고, 미리 해 볼 폴더에는 조각 �
   process.env.PUMASI_HOME = await mkdtemp(join(tmpdir(), "pumasi-"));
   await assert.rejects(recall("0123456789"), /먼저 부르세요/); await assert.rejects(recall("../../etc"), /올바르지/);
   const plan = await recall(await keep(good())), t = await trial(plan);
-  assert.equal(t.piece.id, "timer"); assert.deepEqual((await readdir(join(t.dir, "pieces"))).sort(), ["timer.files", "timer.md", "timer.run"]);
+  assert.equal(t.piece.id, "timer"); assert.deepEqual((await readdir(join(t.dir, "pieces"))).sort(), ["_finish.build", "_finish.files", "_finish.test", "timer.files", "timer.md", "timer.run"]);
 });
 test("저장소 파일", () => {
   const f = render(good(), { owner: "me" });
   assert.match(f["pieces/view.md"], /게시자가 확인할 것/); assert.equal(f["pieces/timer.files"], "src/timer.js\n"); assert.equal(f["pieces/timer.run"], "npm run test:timer\n");
   assert.equal(f[".github/CODEOWNERS"], "* @me\n"); assert.match(f[".github/workflows/submit.yml"], /\$\{\{ github\.token \}\}/); assert.ok(!f[".github/workflows/submit.yml"].includes("undefined"));
+});
+test("영어 저장소의 마지막 확인도 영어다", () => { assert.doesNotMatch(finishing("en"), /[가-힣]/); assert.doesNotMatch(finishing("en") + finishing("ko"), /undefined/); });
+test("긴 기록에서 실패한 곳 찾기", () => {
+  const line = (t) => `all-test\t합친 시험\t2026-01-01T00:00:00.0Z ${t}`, many = (n) => Array(n).fill(line("ok 1 - Error가 없다"));
+  const t = clue([...many(500), line("not ok 2 - 사고팔기"), line("  expected: 1015"), ...many(900)].join("\n")); assert.match(t, /not ok 2[^]*1015/); assert.ok(t.length < 6000); assert.ok(!t.includes("2026-01-01"));
+  assert.match(clue([...many(9), line("AssertionError: 값이 달라요")].join("\n")), /값이 달라요$/); assert.ok(clue(many(900).join("\n")).length <= 5100);
 });
 test("제출물 살피기", () => {
   assert.deepEqual(scan("a.js", "export const a = 1;"), { stop: [], watch: [] });

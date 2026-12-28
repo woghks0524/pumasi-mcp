@@ -28,6 +28,11 @@ export async function write(dir, files) {
   }
   return dir;
 }
+/** 돌려 볼 시험 전부. 조각에 매이지 않은 합친 시험도 package.json에서 찾아 넣는다 */
+export function commands(plan) {
+  const pkg = plan.shared.find((s) => s.path === "package.json"), scripts = pkg ? Object.keys(JSON.parse(pkg.content).scripts ?? {}).filter((k) => /^test/.test(k)) : [];
+  return [...new Set([...plan.pieces.flatMap((p) => p.doneWhen.map((d) => d.command).filter(Boolean)), ...scripts.map((k) => `npm run ${k}`), ...[plan.finish?.test, plan.finish?.build].filter(Boolean)])];
+}
 /** 바로 시작할 수 있는 조각 가운데 가장 큰 것 */
 export const sample = (plan) => plan.pieces.filter((p) => !p.needs.length).reduce((a, p) => (p.tokens.max > a.tokens.max ? p : a));
 

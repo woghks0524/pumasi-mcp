@@ -1,5 +1,5 @@
 import { planSchema } from "./plan.mjs";
-import { workflow } from "./workflow.mjs";
+import { finishing, workflow } from "./workflow.mjs";
 
 /** 품앗이 웹앱 주소. 저장소의 자동 제출이 여기로 알린다. */
 export const SITE = "https://pumasi-ai.vercel.app";
@@ -57,13 +57,17 @@ const rules = (plan) => `# 품앗이 작업 안내
 ## 순서
 1. 사용자가 말한 조각의 안내서 \`pieces/<조각 이름>.md\`와 거기 적힌 받는 자료를 읽는다. 어느 조각인지 모르면 묻는다.
 2. 안내서의 "만들 파일"만 만들거나 채운다. 다른 빈 파일은 다른 사람이 맡은 것이니 그대로 둔다.
-3. "끝나는 기준"을 하나씩 직접 확인하고, 맞지 않으면 고친다. 적힌 명령이 있으면 실행한다. \`package.json\`이 있으면 먼저 \`npm install --ignore-scripts\`를 실행한다. "게시자가 확인할 것"은 직접 확인하지 않는다.
-4. 모두 맞으면 맨 마지막에 \`submissions/<조각 이름>.md\`를 쓴다. 기준마다 확인한 결과를 한 줄씩 적는다. **이 파일이 곧 제출이다.** 확인이 끝나기 전에는 만들지 않는다.
+3. "끝나는 기준"을 하나씩 직접 확인하고, 맞지 않으면 고친다. 기억이나 의견처럼 사용자만 아는 것이 필요하면 지어내지 말고 묻는다. 적힌 명령이 있으면 실행한다. \`package.json\`에 설치할 것(dependencies)이 적혀 있을 때만 먼저 \`npm install --ignore-scripts\`를 실행한다. "게시자가 확인할 것"은 직접 확인하지 않는다.
+4. 모두 맞으면 맨 마지막에 \`submissions/<조각 이름>.md\`를 쓴다. 기준마다 확인한 결과를 한 줄씩 적는다. 그 아래 "새로 정한 것"이라는 제목으로, 받은 자료에 없어서 직접 정한 것 가운데 다른 조각과 어긋날 수 있는 것(이름, 날짜, 숫자, 물건, 부르는 말)을 적는다. 없으면 없다고 쓴다. **이 파일이 곧 제출이다.** 확인이 끝나기 전에는 만들지 않는다.
 5. 만든 파일과 제출 파일을 함께 커밋해서 올린다. PR은 자동으로 만들어지므로 직접 만들지 않는다.
 6. 무엇을 만들었는지 두세 문장으로 알리고 "제출했어요. 이제 게시자가 확인해요."라고 말한다.
 
 ## 다 끝내지 못할 때
 안내서보다 일이 훨씬 커지면 멈춘다. 확인이 끝난 부분만 남기고, 제출 파일에 끝낸 일과 남은 일을 나누어 적어 제출한다. 확인하지 못한 내용은 올리지 않는다.
+
+정해 둔 시험이 안내서나 약속과 어긋나서 통과할 수 없으면, 시험에 맞추려고 결과를 비틀지 않는다. 안내서대로 만들고 제출 파일에 어디가 어긋나는지 적어 제출한다.
+
+받는 자료가 모자라 시작할 수 없을 때도 지어내지 않는다. 만들 파일은 그대로 두고 제출 파일에 무엇이 왜 더 필요한지만 적어 제출한다. 그래야 게시자가 알 수 있다. 사용자에게는 "자료가 모자라서 게시자에게 알렸어요."라고 말한다.
 
 ## 하지 않는 일
 - 안내서에 적힌 파일 말고 다른 파일을 만들거나 고치지 않는다.
@@ -78,13 +82,17 @@ In this repository, several people build the project '${plan.title}' together, o
 ## Steps
 1. Read the guide for the piece the user named, \`pieces/<piece name>.md\`, and everything it lists under "What you start from". If you do not know which piece it is, ask.
 2. Make or fill in only the "Files to make". Other empty files belong to other people, so leave them alone.
-3. Check every "Done when" item yourself and fix what does not match. If a command is given, run it. If there is a \`package.json\`, run \`npm install --ignore-scripts\` first. Do not check the items under "What the publisher will check".
-4. When everything matches, write \`submissions/<piece name>.md\` last. Put the result of each check on its own line. **This file is the submission.** Do not create it before the checks are finished.
+3. Check every "Done when" item yourself and fix what does not match. If you need something only the user knows, such as a memory or an opinion, ask instead of making it up. If a command is given, run it. Run \`npm install --ignore-scripts\` first only if \`package.json\` lists dependencies. Do not check the items under "What the publisher will check".
+4. When everything matches, write \`submissions/<piece name>.md\` last. Put the result of each check on its own line. Below that, under the heading "Decided by me", list anything you had to decide because the material did not say, if other pieces might contradict it (names, dates, numbers, objects, what things are called). If there is nothing, say so. **This file is the submission.** Do not create it before the checks are finished.
 5. Commit the files you made together with the submission file and push them. The PR is created automatically, so do not create one yourself.
 6. Tell the user in two or three sentences what you made, and say "Submitted. The publisher will review it now."
 
 ## If you cannot finish
 If the work turns out to be much bigger than the guide says, stop. Keep only the parts you have checked, and submit with the finished work and the remaining work listed separately in the submission file. Do not push anything you have not checked.
+
+If a given test contradicts the guide or the agreements so that it cannot pass, do not bend the result to fit the test. Follow the guide, and submit with a note in the submission file saying where they disagree.
+
+If you cannot start because material is missing, do not make anything up. Leave the files as they are and submit only the submission file, saying what else is needed and why. That is how the publisher finds out. Tell the user, "Some material is missing, so I let the publisher know."
 
 ## What not to do
 - Do not create or change any file other than the ones in the guide.
@@ -105,9 +113,11 @@ export function render(input, { owner } = {}) {
     "submissions/README.md": en ? "Submission records are kept here.\n" : "제출 기록이 모이는 곳이에요.\n",
     "pumasi.json": JSON.stringify({ ...plan, shared: plan.shared.map(({ content, ...s }) => s) }, null, 2) + "\n",
   };
-  if (owner) Object.assign(files, { ".github/CODEOWNERS": `* @${owner}\n`, ".github/workflows/submit.yml": workflow(SITE, plan.lang) });
+  if (owner) Object.assign(files, { ".github/CODEOWNERS": `* @${owner}\n`, ".github/workflows/submit.yml": workflow(SITE, plan.lang), ...(plan.finish && { ".github/workflows/finish.yml": finishing(plan.lang) }) });
   for (const s of plan.shared) files[s.path] = s.content.endsWith("\n") ? s.content : s.content + "\n";
   for (const p of plan.pieces) { files[`pieces/${p.id}.md`] = card(p, plan); files[`pieces/${p.id}.files`] = p.files.join("\n") + "\n"; files[`pieces/${p.id}.run`] = p.doneWhen.filter((d) => d.command).map((d) => d.command + "\n").join(""); }
+  // 조각 이름은 영어 글자로 시작하므로 밑줄로 시작하는 이름과 겹치지 않는다
+  if (plan.finish) for (const [k, v] of [["test", plan.finish.test], ["build", plan.finish.build], ["files", plan.finish.files.join("\n")]]) files[`pieces/_finish.${k}`] = v ? v + "\n" : "";
   return files;
 }
 

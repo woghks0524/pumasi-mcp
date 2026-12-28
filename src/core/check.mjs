@@ -3,6 +3,9 @@ const FLOOR = 15; // 만 토큰. 실제로 잰 가장 작은 조각이 약 18만
 const key = (p) => p.normalize("NFC").replace(/^\.\//, "").toLowerCase();
 const RESERVED = /^(pieces|submissions)(\/|$)|^(readme\.md|pumasi\.json)$|(^|\/)(\.git[\w.-]*|\.claude|\.codex|\.cursor|\.husky|\.mcp\.json|\.npmrc|\.env[\w.-]*|claude(\.local)?\.md|agents(\.override)?\.md|codeowners)(\/|$)/i;
 const NEEDS_EYES = /화면(을|에|에서)?\s*(띄|재|보|확인)|브라우저|눈으로|귀로|소리(를|가)?\s*(들|나는지)|스크린샷|실제 (휴대폰|기기)|사람(이|에게)\s*(보|확인|물어)|\b(in|with) (a|the|your) (real )?browser\b|\bby (eye|ear)\b|\bvisually\b|\b(look|looks|looking) at the (screen|page)\b|\bon (the )?screen\b|\bscreenshots?\b|\breal (phone|device)\b|\blisten(s|ing)? to\b|\b(a|another) (person|human) (checks?|confirms?|reads?|looks?)\b|\bask (a|another|some) (person|people|human)\b/i;
+// 참여자의 작업 공간은 인터넷이 막혀 있다(render.mjs의 deny)
+const NEEDS_WEB = /(누리집|홈페이지|웹\s?사이트|공식 사이트|인터넷|웹|온라인)(에서|에|을|를)\s[^.]{0,60}(확인(해|한|하고|하여|했)|찾아|찾는|찾고|조사(해|한|하)|검색(해|한|하)|열어|참고(해|한|하))|(누리집|홈페이지|웹\s?사이트|공식 사이트)의?\s[^.]{0,30}(같다|일치)|(웹|인터넷)\s?검색(으로|해|을)|검색 결과(에서|로|를)|\b(search|browse|check|look up)\b[^.]{0,40}\b(the web|the internet|online|(official )?websites?)\b|\b(google|web search) (it|for|to)\b/i;
+const NOT = /않는다|않아|말 것|금지|없이|\b(do not|don't|never|without)\b/i;
 const VAGUE = /적절|알아서|예쁘게|자연스럽|깔끔|완벽|보기 좋|충분히|웬만|\b(appropriate|proper|nice|clean|pretty|natural|perfect|beautiful|reasonable|sufficient)(ly)?\b|\b(appropriately|reasonably|sufficiently|good enough|as needed|looks good|well[- ]designed|user[- ]friendly|high[- ]quality)\b/i;
 const COMMAND = /^(npm run [\w:-]+|node [\w\s./:=-]+|python3? [\w\s./:=-]+)$/;
 export const SECRETS = [
@@ -35,7 +38,7 @@ function* strings(v, at = "") {
 export function checkPlan(plan) {
   const errors = [], warnings = [];
   const bad = (m) => errors.push(m), hint = (m) => warnings.push(m);
-  const { pieces, shared, results, people } = plan;
+  const { pieces, shared, results, people, finish } = plan, built = finish?.files ?? [];
   const byId = new Map();
   if (plan.lang !== "en") { // 영어는 같은 뜻이 더 길어서 양식의 한도(160자, 80자)만 지킨다
     if (plan.summary.length > 100) bad("한 줄 소개는 100자까지예요.");
@@ -44,7 +47,7 @@ export function checkPlan(plan) {
   for (const p of pieces) { if (byId.has(p.id)) bad(`조각 id '${p.id}'가 두 번 나와요.`); byId.set(p.id, p); }
 
   // 파일 이름
-  const everyPath = [...shared.map((s) => s.path), ...pieces.flatMap((p) => p.files), ...results.flatMap((r) => r.files)];
+  const everyPath = [...shared.map((s) => s.path), ...pieces.flatMap((p) => p.files), ...results.flatMap((r) => r.files), ...built];
   for (const p of new Set(everyPath)) {
     if (!/^[\w.-]+(\/[\w.-]+)*$/.test(p) || p.split("/").includes("..")) bad(`'${p}': 영어로 된 상대 경로만 쓸 수 있어요.`);
     else if (RESERVED.test(p)) bad(`'${p}': 품앗이가 쓰는 자리라 계획에 넣을 수 없어요.`);
@@ -64,9 +67,10 @@ export function checkPlan(plan) {
   const inResult = new Set();
   for (const r of results) for (const f of r.files) {
     inResult.add(key(f));
-    if (!maker.has(key(f)) && !shareds.has(key(f))) bad(`결과물 '${r.name}'의 '${f}'를 맡은 조각이 없어요.`);
+    if (!maker.has(key(f)) && !shareds.has(key(f)) && !built.some((b) => key(b) === key(f))) bad(`결과물 '${r.name}'의 '${f}'를 맡은 조각이 없어요.`);
   }
-  for (const p of pieces) if (!p.files.some((f) => inResult.has(key(f)))) hint(`'${p.title}'가 만드는 것이 최종 결과물에 없어요. 꼭 필요한 조각인가요?`);
+  for (const f of built) if (maker.has(key(f)) || shareds.has(key(f))) bad(`'${f}'는 묶는 명령이 새로 만드는 파일이라 조각이나 공통 파일에 있으면 안 돼요.`);
+  if (!built.some((f) => inResult.has(key(f)))) for (const p of pieces) if (!p.files.some((f) => inResult.has(key(f)))) hint(`'${p.title}'가 만드는 것이 최종 결과물에 없어요. 꼭 필요한 조각인가요?`);
   if (pieces.length > 1 && !shared.some((s) => !s.placeholder)) bad("조각끼리의 약속이나 양식이 없어요. 합칠 때 어긋나지 않게 shared에 먼저 만드세요.");
 
   // 순서
@@ -105,20 +109,29 @@ export function checkPlan(plan) {
   const pkg = shareds.get("package.json");
   let scripts = {};
   if (pkg) try { scripts = JSON.parse(pkg.content).scripts ?? {}; if (Object.keys(scripts).some((k) => /^(pre|post)?install$|^prepare$/.test(k))) bad("package.json에 설치할 때 저절로 도는 명령은 둘 수 없어요."); } catch { bad("package.json을 읽을 수 없어요."); }
+  const runnable = (who, command, own) => {
+    if (!COMMAND.test(command)) bad(`${who}의 명령 "${command}"은 쓸 수 없어요. npm run, node, python3 명령 하나만 쓰세요.`);
+    const run = command.match(/^npm run ([\w:-]+)$/);
+    if (run && !scripts[run[1]]) bad(`${who}의 명령 "${command}"이 공통 package.json에 없어요.`);
+    const file = command.match(/^(?:node|python3?) .*?([\w./-]+\.\w+)/);
+    if (file && !shareds.has(key(file[1])) && !own.some((f) => key(f) === key(file[1]))) bad(`${who}의 명령에 쓰는 파일 '${file[1]}'이 없어요.`);
+  };
   for (const p of pieces) {
+    for (const s of [...p.todo, ...p.doneWhen.map((d) => d.check)]) if (NEEDS_WEB.test(s) && !NOT.test(s)) bad(`'${p.id}'의 "${s}"은 참여자가 할 수 없어요. 참여자의 작업 공간은 인터넷이 막혀 있어요. 필요한 사실을 먼저 찾아 출처와 함께 shared에 넣고, 그 파일을 보고 하게 바꾸세요.`);
     for (const d of p.doneWhen) {
       if (NEEDS_EYES.test(d.check)) bad(`'${p.id}'의 기준 "${d.check}"은 참여자의 에이전트가 확인할 수 없어서 제출이 막혀요. publisherChecks로 옮기세요.`);
       if (VAGUE.test(d.check)) hint(`'${p.id}'의 기준 "${d.check}"은 사람마다 판단이 달라요. 숫자나 예, 아니요로 바꾸세요.`);
-      if (d.command) {
-        if (!COMMAND.test(d.command)) bad(`'${p.id}'의 명령 "${d.command}"은 쓸 수 없어요. npm run, node, python3 명령 하나만 쓰세요.`);
-        const run = d.command.match(/^npm run ([\w:-]+)$/);
-        if (run && !scripts[run[1]]) bad(`'${p.id}'의 시험 "${d.command}"이 공통 package.json에 없어요.`);
-        const file = d.command.match(/^(?:node|python3?) .*?([\w./-]+\.\w+)/);
-        if (file && !shareds.has(key(file[1])) && !p.files.some((f) => key(f) === key(file[1]))) bad(`'${p.id}'의 시험 파일 '${file[1]}'이 없어요.`);
-      }
+      if (d.command) runnable(`'${p.id}'`, d.command, p.files);
     }
     if (plan.kind === "code" && !p.doneWhen.some((d) => d.command)) bad(`'${p.id}'는 코드 조각인데 자동 시험이 없어요.`);
   }
+
+  // 다 모인 뒤
+  if (finish?.test) runnable("합친 시험(finish.test)", finish.test, []);
+  if (finish?.build) runnable("묶기(finish.build)", finish.build, []);
+  if (finish && !finish.build !== !built.length) bad("finish의 build와 files는 함께 적으세요. 무엇을 만드는 명령인지 알아야 게시자에게 가져다줄 수 있어요.");
+  if (!finish?.test && scripts["test:all"]) hint("package.json에 test:all이 있는데 finish.test에 적지 않아서, 다 모여도 저절로 돌지 않아요.");
+  else if (plan.kind === "code" && count > 1 && !finish?.test) hint("코드인데 모두 합쳐 확인하는 시험이 없어요. 조각은 저마다 통과해도 합치면 어긋날 수 있어요. shared에 시험을 만들고 finish.test에 적으세요.");
 
   // 섞이면 안 되는 것
   for (const [at, s] of strings(plan)) {
