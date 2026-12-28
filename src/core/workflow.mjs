@@ -51,9 +51,10 @@ jobs:
           extra=$(grep -vxFf /tmp/allowed /tmp/changed || true)
           if [ -n "$extra" ]; then mark="${t.mark}"; note="${t.outside}"; else mark=""; note="${t.inside}"; echo "piece=$id" >> "$GITHUB_OUTPUT"; fi
           { echo "**${t.auto}:** $note"; if [ -n "$extra" ]; then echo; echo '\`\`\`'; echo "$extra"; echo '\`\`\`'; fi; echo; echo '---'; echo; head -c 6000 "$sub"; } > /tmp/body.md
-          num=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
-          if [ -n "$num" ]; then gh pr edit "$num" --title "\${mark}${t.title}: $id" --body-file /tmp/body.md
-          else gh pr create --base main --head "$BRANCH" --title "\${mark}${t.title}: $id" --body-file /tmp/body.md; num=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number'); fi
+          find_pr() { gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty'; }
+          num=$(find_pr)
+          if [ -z "$num" ]; then gh pr create --base main --head "$BRANCH" --title "\${mark}${t.title}: $id" --body-file /tmp/body.md || sleep 5; num=$(find_pr); fi
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$num" -f title="\${mark}${t.title}: $id" -F body=@/tmp/body.md --silent
           token=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$SITE" | jq -r .value)
           curl -sS --max-time 20 -X POST "$SITE/api/submit" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "{\\"piece\\":\\"$id\\",\\"pr\\":$num}" || echo "${t.untold}"
   test:

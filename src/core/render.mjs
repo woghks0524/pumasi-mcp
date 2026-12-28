@@ -59,7 +59,7 @@ const rules = (plan) => `# 품앗이 작업 안내
 2. 안내서의 "만들 파일"만 만들거나 채운다. 다른 빈 파일은 다른 사람이 맡은 것이니 그대로 둔다.
 3. "끝나는 기준"을 하나씩 직접 확인하고, 맞지 않으면 고친다. 기억이나 의견처럼 사용자만 아는 것이 필요하면 지어내지 말고 묻는다. 적힌 명령이 있으면 실행한다. \`package.json\`에 설치할 것(dependencies)이 적혀 있을 때만 먼저 \`npm install --ignore-scripts\`를 실행한다. "게시자가 확인할 것"은 직접 확인하지 않는다.
 4. 모두 맞으면 맨 마지막에 \`submissions/<조각 이름>.md\`를 쓴다. 기준마다 확인한 결과를 한 줄씩 적는다. 그 아래 "새로 정한 것"이라는 제목으로, 받은 자료에 없어서 직접 정한 것 가운데 다른 조각과 어긋날 수 있는 것(이름, 날짜, 숫자, 물건, 부르는 말)을 적는다. 없으면 없다고 쓴다. **이 파일이 곧 제출이다.** 확인이 끝나기 전에는 만들지 않는다.
-5. 만든 파일과 제출 파일을 함께 커밋해서 올린다. PR은 자동으로 만들어지므로 직접 만들지 않는다.
+5. 만든 파일과 제출 파일을 함께 커밋해서 올린다. PR은 자동으로 만들어지므로 직접 만들지 않는다. 직접 올릴 수 없는 곳(Codex 웹 등)이면 커밋까지만 하고, 사용자에게 화면의 "PR 만들기"(Create PR) 단추를 누르면 제출된다고 말한다.
 6. 무엇을 만들었는지 두세 문장으로 알리고 "제출했어요. 이제 게시자가 확인해요."라고 말한다.
 
 ## 다 끝내지 못할 때
@@ -84,7 +84,7 @@ In this repository, several people build the project '${plan.title}' together, o
 2. Make or fill in only the "Files to make". Other empty files belong to other people, so leave them alone.
 3. Check every "Done when" item yourself and fix what does not match. If you need something only the user knows, such as a memory or an opinion, ask instead of making it up. If a command is given, run it. Run \`npm install --ignore-scripts\` first only if \`package.json\` lists dependencies. Do not check the items under "What the publisher will check".
 4. When everything matches, write \`submissions/<piece name>.md\` last. Put the result of each check on its own line. Below that, under the heading "Decided by me", list anything you had to decide because the material did not say, if other pieces might contradict it (names, dates, numbers, objects, what things are called). If there is nothing, say so. **This file is the submission.** Do not create it before the checks are finished.
-5. Commit the files you made together with the submission file and push them. The PR is created automatically, so do not create one yourself.
+5. Commit the files you made together with the submission file and push them. The PR is created automatically, so do not create one yourself. If you cannot push from where you are working (Codex on the web, for example), commit only, and tell the user that pressing the "Create PR" button on the screen submits the work.
 6. Tell the user in two or three sentences what you made, and say "Submitted. The publisher will review it now."
 
 ## If you cannot finish
