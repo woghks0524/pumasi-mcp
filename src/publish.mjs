@@ -105,6 +105,8 @@ export async function again(project, work) {
   const now = project.pieces.find((p) => p.key === last.id);
   if (now?.status !== "done" && last.title !== work.title) throw new Error(`'${last.title}'가 아직 끝나지 않았어요. 승인하거나 돌려보낸 뒤에 하세요.`);
   if (now?.status !== "done") { await settle(() => update(project.id, "plan", { plan })); return last; }
+  const using = project.pieces.filter((p) => p.needs?.includes(last.id) && ["asked", "doing", "submitted"].includes(p.status));
+  if (using.length) throw new Error(`'${last.title}'를 이어받아 만들고 있는 조각이 있어요: ${using.map((p) => p.title).join(", ")}. 승인하거나 거둔 뒤에 다시 맡기세요.`);
   return addRest(project, last.id, work);
 }
 
@@ -119,6 +121,7 @@ export async function fix(project, edits, why) {
     const now = files[path] ?? (await git(dir, ["show", `main:${path}`], { buffer: true })).toString("utf8"), n = now.split(find).length - 1;
     if (n !== 1) throw new Error(n ? `'${path}'에 바꿀 글이 ${n}번 나와요. 앞뒤를 더 넣어 한 곳만 가리키세요.` : `'${path}'에 바꿀 글이 없어요. 이미 고쳤거나 글이 달라요.`);
     files[path] = now.replace(find, () => replace);
+    if (shared.has(path)) files[path] = `${files[path].trim()}\n`; // 공통 파일은 웹앱이 견주는 모습(앞뒤 빈 곳 없이 줄바꿈 하나로 끝남)과 같아야 한다
   }
   const bad = Object.entries(files).flatMap(([path, text]) => scan(path, text).stop);
   for (const [path, text] of Object.entries(files)) if (shared.has(path)) shared.get(path).content = text;

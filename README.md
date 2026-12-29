@@ -4,7 +4,7 @@
 
 ## 한국어
 
-큰 프로젝트를 여러 사람이 한 조각씩 맡아, 각자 자기 Claude로 함께 만들게 해 주는 MCP예요. **프로젝트를 올리는 사람만** 설치하면 돼요. 조각을 맡는 사람은 웹사이트만 있으면 돼요.
+큰 프로젝트를 여러 사람이 한 조각씩 맡아, 각자 자기 Claude로 함께 만들게 해 주는 MCP예요. **프로젝트를 올리는 사람만** 설치하면 돼요. 조각을 맡는 사람은 이 MCP가 필요 없어요. Claude 유료 요금제와 GitHub 계정만 있으면 돼요.
 
 ### 필요한 것
 - [Node.js](https://nodejs.org) 20 이상, [Git](https://git-scm.com)
@@ -36,7 +36,7 @@ codex mcp add pumasi -- npx -y github:woghks0524/pumasi-mcp
 
 ## English
 
-Split a big project into pieces so several people can build it together, each with their own Claude. **Only the person posting a project** needs this MCP. People who take a piece only need the website.
+Split a big project into pieces so several people can build it together, each with their own Claude. **Only the person posting a project** needs this MCP. People who take a piece don’t need it, just a paid Claude plan and a GitHub account.
 
 ### What you need
 - [Node.js](https://nodejs.org) 20 or later and [Git](https://git-scm.com)

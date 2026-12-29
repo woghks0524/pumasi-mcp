@@ -25,14 +25,16 @@ let pending;
 export async function login(waitMs = 50_000, open = true) {
   const now = await call("me").catch(() => null);
   if (now) return { name: now.name };
-  if (!pending || Date.now() - pending.at > 9 * 60_000) {
+  const first = !pending || Date.now() - pending.at > 9 * 60_000;
+  if (first) {
     const t = `pm_${randomBytes(32).toString("base64url")}`, hash = createHash("sha256").update(t).digest("hex");
     const res = await fetch(`${base()}/api/mcp/connect`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash }), signal: AbortSignal.timeout(20_000) });
     const data = await res.json(); if (!res.ok) throw new Error(data.error);
     pending = { t, at: Date.now(), code: data.code, url: `${base()}/connect?c=${hash}` };
     if (open) execFile(...(process.platform === "darwin" ? ["open", [pending.url]] : process.platform === "win32" ? ["rundll32", ["url.dll,FileProtocolHandler", pending.url]] : ["xdg-open", [pending.url]]), () => {});
   }
-  for (const end = Date.now() + waitMs; Date.now() < end; await new Promise((r) => setTimeout(r, 2000))) {
+  // 처음에는 번호부터 바로 알려 준다. 게시자가 브라우저의 번호와 견줄 수 있어야 한다
+  for (const end = Date.now() + (first ? 0 : waitMs); Date.now() < end; await new Promise((r) => setTimeout(r, 2000))) {
     const me = await call("me", null, pending.t).catch(() => null);
     if (!me) continue;
     await mkdir(home(), { recursive: true });
