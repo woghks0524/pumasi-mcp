@@ -27,12 +27,14 @@ agy mcp add pumasi -- npx -y github:woghks0524/pumasi-mcp
 
 ### 쓰는 법
 - 이야기하다가 "이거 5~10명이 나눠서 하게 품앗이에 올려 줘"
-- 신청이나 제출이 들어오면 "품앗이에 들어온 것 보여 줘"
+- 누가 신청하면 품앗이에서 [받기]를 눌러요.
+- 제출이 들어오면 내 AI가 뒤에서 읽고, 이상이 없으면 알아서 승인해요. 걱정되는 것이 있을 때만 나에게 알려요. 궁금하면 "품앗이에 들어온 것 보여 줘"라고 해요.
 - 마지막 조각을 승인하면 저절로 하나로 합치고 시험해서, 최종 파일을 내 GitHub와 품앗이 화면에 올리고 메일로 알려 줘요.
 
 ### 알아 둘 것
 - 올리면 내 GitHub에 **누구나 볼 수 있는 공개 저장소**가 생겨요. 올리기 전에 미리보기를 보여 주고 물어봐요.
 - 내 컴퓨터의 GitHub 로그인(`gh`)으로 저장소를 만들고, 제출을 가져와 시험을 돌리고, 승인한 것을 합쳐요. 조각을 맡은 사람은 저장소를 자기 GitHub에 복사해서 만들기 때문에 내 저장소에 직접 쓸 수 없어요.
+- 알아서 확인하는 일은 Claude Code나 Codex가 켜져 있는 동안 해요. 10~30분마다 들어온 것이 있는지 보고, 제출을 읽을 때 내 Claude나 Codex 사용량을 조금 써요. 읽는 AI는 도구를 쓸 수 없고, 인터넷에 연결하는 코드처럼 조심할 것이 있으면 승인하지 않고 나에게 물어요. 먼저 물어보게 하려면 품앗이의 '내 작업' 맨 아래에서 바꿔요.
 - 품앗이 로그인 정보와 점검한 계획은 `~/.pumasi`에 저장돼요.
 - 다른 사람이 낸 코드는 내 컴퓨터에서 실행하지 않아요. 제출물에 에이전트 설정이나 지시 파일이 끼어 있으면 내 컴퓨터에 두지 않고 승인도 막아요.
 - 다 모인 것을 합쳐서 시험하고 묶는 일도 GitHub의 빈 기계에서 하고, 내 에이전트는 결과를 받아 읽고 확인해요.
@@ -63,12 +65,14 @@ Open a new chat and say "Log in to Pumasi". Your browser opens. Check that the n
 
 ### How to use it
 - While chatting: "Post this on Pumasi so 5 to 10 people can share the work."
-- When requests or submissions come in: "Show me what came in on Pumasi."
+- When someone asks to take a piece, press Accept on Pumasi.
+- When a submission comes in, your AI reads it in the background and approves it if everything looks fine. You only hear about it when something is worrying. Ask "Show me what came in on Pumasi" any time.
 - Once you approve the last piece, it combines and tests everything, puts the final files on your GitHub and the project page, and emails you.
 
 ### Good to know
 - Posting creates a **public repository** on your GitHub account that anyone can see. You get a preview and a question first.
 - It uses the GitHub login on your computer (`gh`) to create the repository, bring in submissions to test them, and merge the work you approve. People who take a piece work in their own copy, so they can never write to your repository.
+- The background check runs while Claude Code or Codex is open. It looks every 10 to 30 minutes and uses a little of your own Claude or Codex quota to read each submission. That reader has no tools, and anything risky, such as code that connects to the internet, is never approved without you. To be asked first every time, change it at the bottom of My work on Pumasi.
 - Your Pumasi login and checked plans are stored in `~/.pumasi`.
 - It never runs other people's code on your computer. If a submission smuggles in agent settings or instruction files, they are never placed on your computer and approval is blocked.
 - The combined test and the final bundling also run on GitHub's own machines. Your agent downloads the result and reviews it.
