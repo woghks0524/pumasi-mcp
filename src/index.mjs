@@ -75,7 +75,7 @@ tool("pumasi_publish", "온라인에 올리기", "점검을 통과한 계획을 
   const plan = await recall(check_id), r = checkPlan(plan);
   if (!r.ok) throw new Error(`점검을 다시 통과해야 해요.\n- ${r.errors.join("\n- ")}`);
   const { url, repo } = await publish(plan);
-  return `올렸어요. 이 주소를 함께할 사람에게 보내면 돼요: ${url}\n조각을 맡는 사람은 Claude 유료 요금제와 GitHub 계정이 필요해요. 준비하는 방법: ${SITE}/start\nGitHub: https://github.com/${repo}\n알림은 따로 가지 않으니 가끔 '품앗이에 들어온 것 보여 줘'(영어면 'Show me what came in on Pumasi')라고 말하거나 품앗이의 '내 작업'을 열어 보라고 게시자에게 알려 주세요.`;
+  return `올렸어요. 이 주소를 함께할 사람에게 보내면 돼요: ${url}\n조각을 맡는 사람은 Claude 유료 요금제와 GitHub 계정이 필요해요. 준비하는 방법: ${SITE}/start\nGitHub: https://github.com/${repo}\n신청이나 제출이 왔는지 가끔 '품앗이에 들어온 것 보여 줘'(영어면 'Show me what came in on Pumasi')라고 말하거나 품앗이의 '내 작업'을 열어 보라고 게시자에게 알려 주세요.`;
 }, { destructiveHint: false, openWorldHint: true });
 
 tool("pumasi_inbox", "들어온 것 보기", "내가 올린 프로젝트의 신청, 제출, 진행 상황을 본다. 게시자가 '품앗이에 들어온 것', '진행 상황'을 물으면 부른다.", {}, async () => {
