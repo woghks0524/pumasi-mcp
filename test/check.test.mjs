@@ -8,7 +8,7 @@ import { checkPlan, preview } from "../src/core/check.mjs";
 import { keep, recall, trial } from "../src/save.mjs";
 import { render } from "../src/core/render.mjs";
 import { forAgent, scan } from "../src/review.mjs";
-import { clue } from "../src/finish.mjs";
+import { assets, clue, sound } from "../src/finish.mjs";
 import { finishing, isSubmission } from "../src/core/workflow.mjs";
 
 const piece = (id, title, more = {}) => ({ id, title, ask: `${title} 만들기`, files: [`src/${id}.js`], todo: ["만들기"], notTodo: ["다른 조각"], uses: ["common/contract.md"], doneWhen: [{ check: "시험을 모두 통과한다", command: `npm run test:${id}` }], needs: [], tokens: { min: 25, max: 40 }, ...more });
@@ -107,4 +107,11 @@ test("제출서 제목", () => { for (const t of ["제출: a", "[범위 확인 �
 test("에이전트나 편집기가 읽는 설정 파일은 이 컴퓨터에 놓지 않는다", () => {
   for (const p of [".claude/settings.json", "src/.claude/settings.json", ".mcp.json", ".codex/config.toml", ".vscode/tasks.json", "CLAUDE.md", "docs/Claude.local.md", "AGENTS.override.md", "a/../b", ".git/config", "GEMINI.md", ".cursorrules"]) assert.ok(forAgent(p), p);
   for (const p of ["index.html", "src/timer.js", ".nojekyll", ".well-known/a.txt", "docs/about-claude.md", "a.b/c.d.js"]) assert.ok(!forAgent(p), p);
+});
+test("이상이 없을 때만 최종 파일을 내준다", () => {
+  const r = { empty: [], stop: [], test: "통과", build: "통과" }; assert.ok(sound(r)); assert.ok(sound({ ...r, test: "계획에 적혀 있지 않아 돌리지 않음" }));
+  for (const x of [{ waiting: true }, { empty: ["a"] }, { stop: ["a"] }, { test: "실패" }, { build: "결과 없음" }]) assert.ok(!sound({ ...r, ...x }), JSON.stringify(x));
+});
+test("한글이거나 겹치는 파일 이름은 주소에 쓸 이름을 따로 짓는다", () => {
+  assert.deepEqual(assets(["final/a.html", "final/우리 책.pdf", "x/A.html", "final/-x.md"].map((path) => ({ path }))).map((f) => [f.name, f.as]), [["a.html", "a.html"], ["우리 책.pdf", "final-2.pdf"], ["A.html", "final-3.html"], ["-x.md", "-x.md"]]);
 });

@@ -28,7 +28,7 @@ agy mcp add pumasi -- npx -y github:woghks0524/pumasi-mcp
 ### 쓰는 법
 - 이야기하다가 "이거 5~10명이 나눠서 하게 품앗이에 올려 줘"
 - 신청이나 제출이 들어오면 "품앗이에 들어온 것 보여 줘"
-- 조각이 모두 끝나면 "다 끝났으면 최종 파일 줘"
+- 마지막 조각을 승인하면 저절로 하나로 합치고 시험해서, 최종 파일을 내 GitHub와 품앗이 화면에 올리고 메일로 알려 줘요.
 
 ### 알아 둘 것
 - 올리면 내 GitHub에 **누구나 볼 수 있는 공개 저장소**가 생겨요. 올리기 전에 미리보기를 보여 주고 물어봐요.
@@ -64,7 +64,7 @@ Open a new chat and say "Log in to Pumasi". Your browser opens. Check that the n
 ### How to use it
 - While chatting: "Post this on Pumasi so 5 to 10 people can share the work."
 - When requests or submissions come in: "Show me what came in on Pumasi."
-- When every piece is done: "Check it all and give me the final files."
+- Once you approve the last piece, it combines and tests everything, puts the final files on your GitHub and the project page, and emails you.
 
 ### Good to know
 - Posting creates a **public repository** on your GitHub account that anyone can see. You get a preview and a question first.
