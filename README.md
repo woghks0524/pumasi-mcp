@@ -19,7 +19,7 @@ Codex:
 ```sh
 codex mcp add pumasi -- npx -y github:woghks0524/pumasi-mcp
 ```
-새 대화를 열고 "품앗이에 로그인해 줘"라고 말하면 브라우저가 열려요. 번호가 같은지 보고 [연결하기]를 눌러요.
+새 대화를 열고 "품앗이에 로그인해 줘"라고 말하면 브라우저가 열려요. 번호가 같은지 보고 [연결하기]를 눌러요. MCP를 설치한 그 컴퓨터의 브라우저에서 눌러야 연결돼요. 남이 보낸 연결 주소는 누르지 마세요.
 
 ### 쓰는 법
 - 이야기하다가 "이거 5~10명이 나눠서 하게 품앗이에 올려 줘"
@@ -30,7 +30,7 @@ codex mcp add pumasi -- npx -y github:woghks0524/pumasi-mcp
 - 올리면 내 GitHub에 **누구나 볼 수 있는 공개 저장소**가 생겨요. 올리기 전에 미리보기를 보여 주고 물어봐요.
 - 내 컴퓨터의 GitHub 로그인(`gh`)으로 저장소를 만들고, 제출을 가져와 시험을 돌리고, 승인한 것을 합쳐요. 조각을 맡은 사람은 저장소를 자기 GitHub에 복사해서 만들기 때문에 내 저장소에 직접 쓸 수 없어요.
 - 품앗이 로그인 정보와 점검한 계획은 `~/.pumasi`에 저장돼요.
-- 다른 사람이 낸 코드는 내 컴퓨터에서 실행하지 않아요.
+- 다른 사람이 낸 코드는 내 컴퓨터에서 실행하지 않아요. 제출물에 에이전트 설정이나 지시 파일이 끼어 있으면 내 컴퓨터에 두지 않고 승인도 막아요.
 - 다 모인 것을 합쳐서 시험하고 묶는 일도 GitHub의 빈 기계에서 하고, 내 에이전트는 결과를 받아 읽고 확인해요.
 - 지우기: `claude mcp remove pumasi -s user` 또는 `codex mcp remove pumasi`. 저장된 것까지 지우려면 `~/.pumasi` 폴더도 지워요.
 
@@ -51,7 +51,7 @@ Codex:
 ```sh
 codex mcp add pumasi -- npx -y github:woghks0524/pumasi-mcp
 ```
-Open a new chat and say "Log in to Pumasi". Your browser opens. Check that the numbers match and press Connect.
+Open a new chat and say "Log in to Pumasi". Your browser opens. Check that the numbers match and press Connect. Do this in a browser on the same computer where you installed the MCP. Never press Connect on a link someone sent you.
 
 ### How to use it
 - While chatting: "Post this on Pumasi so 5 to 10 people can share the work."
@@ -62,7 +62,7 @@ Open a new chat and say "Log in to Pumasi". Your browser opens. Check that the n
 - Posting creates a **public repository** on your GitHub account that anyone can see. You get a preview and a question first.
 - It uses the GitHub login on your computer (`gh`) to create the repository, bring in submissions to test them, and merge the work you approve. People who take a piece work in their own copy, so they can never write to your repository.
 - Your Pumasi login and checked plans are stored in `~/.pumasi`.
-- It never runs other people's code on your computer.
+- It never runs other people's code on your computer. If a submission smuggles in agent settings or instruction files, they are never placed on your computer and approval is blocked.
 - The combined test and the final bundling also run on GitHub's own machines. Your agent downloads the result and reviews it.
 - The tools answer in Korean, and your agent passes it on in your language.
 - Remove it with `claude mcp remove pumasi -s user` or `codex mcp remove pumasi`. Delete the `~/.pumasi` folder to remove what it stored.

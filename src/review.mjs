@@ -28,6 +28,11 @@ export function scan(path, text) {
   return { stop, watch };
 }
 
+/** 이 컴퓨터의 에이전트나 편집기가 설정이나 지시로 읽는 파일. 남이 낸 것이 이 컴퓨터의 폴더에 놓이면 안 된다 */
+export const forAgent = (path) => /(^|\/)(?!\.(well-known\/|nojekyll$|htaccess$))\.|(^|\/)(claude|agents|gemini)(\.[^/]*)?\.md$/i.test(path);
+/** 남이 지은 파일 이름은 자료 표시 밖에도 나오므로, 말을 적지 못하게 영어 이름만 짧게 남긴다 */
+const shown = (path) => path.replace(/[^\w./-]/g, "?").slice(0, 80);
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => a?.toLowerCase() === b?.toLowerCase();
 /** 게시자가 직접 맡은 조각인지. 다른 사람은 자기 GitHub의 복사본에서 만들어서 길이 다르다 */
@@ -119,15 +124,16 @@ export async function inspect(project, piece, waitMs = 40_000) {
   const stop = [], watch = [], files = [];
   for (const line of raw.split("\n").filter(Boolean)) {
     const [, mode, , blob, kind, path] = /^:\d+ (\d+) (\S+) (\S+) (\w)\t(.+)$/.exec(line) ?? [];
-    if (!path) { stop.push(`읽을 수 없는 변경: ${line.slice(0, 80)}`); continue; }
-    if (!allowed.has(path)) stop.push(`${path}: 맡은 범위 밖`);
-    if (kind === "D") { stop.push(`${path}: 파일을 지웠어요`); continue; }
-    if (mode !== "100644") stop.push(`${path}: 보통 파일이 아니에요`);
+    if (!path) { stop.push("읽을 수 없는 변경이 있어요"); continue; }
+    const name = shown(path), mine = allowed.has(path);
+    if (!mine) stop.push(`${name}: 맡은 범위 밖`);
+    if (kind === "D") { stop.push(`${name}: 파일을 지웠어요`); continue; }
+    if (mode !== "100644") stop.push(`${name}: 보통 파일이 아니에요`);
     const data = await show(`${head}:${path}`), binary = data.includes(0);
-    if (data.length > 5e6) stop.push(`${path}: 5MB가 넘어요`);
+    if (data.length > 5e6) stop.push(`${name}: 5MB가 넘어요`);
     const text = binary ? null : data.toString("utf8");
-    if (text) { const s = scan(path, text); stop.push(...s.stop); watch.push(...s.watch); } else watch.push(`${path}: 글이 아닌 파일이라 내용을 읽지 못했어요`);
-    files.push({ path, blob, data, text });
+    if (text) { const s = scan(name, text); stop.push(...s.stop); watch.push(...s.watch); } else watch.push(`${name}: 글이 아닌 파일이라 내용을 읽지 못했어요`);
+    files.push({ path, blob, data, text, mine });
   }
   const missing = [...allowed].filter((p) => !files.some((f) => f.path === p));
   // 막는 문제가 있는 제출은 원본에 옮기지 않는다
@@ -142,12 +148,12 @@ export async function unpack(dir, out, more = []) {
   await rm(out, { recursive: true, force: true });
   const names = (await git(dir, ["ls-tree", "-r", "--name-only", "main"])).split("\n").filter((p) => !/^(\.(?!well-known\/|nojekyll$|htaccess$)|CLAUDE|AGENTS|pumasi\.json|pieces\/)/.test(p));
   const all = [...(await Promise.all(names.map(async (path) => ({ path, data: await git(dir, ["show", `main:${path}`], { buffer: true }) })))), ...more];
-  for (const f of all) { if (/(^|\/)(\.|\.\.)(\/|$)|(^|\/)(claude|agents)\.md$/i.test(f.path)) continue; await mkdir(dirname(join(out, f.path)), { recursive: true }); await writeFile(join(out, f.path), f.data, { mode: 0o644 }); }
+  for (const f of all) { if (forAgent(f.path)) continue; await mkdir(dirname(join(out, f.path)), { recursive: true }); await writeFile(join(out, f.path), f.data, { mode: 0o644 }); }
   return out;
 }
 
-/** 합쳤을 때의 모습. 실행하지 않고 눈으로만 본다 */
-export const lay = (project, piece, r) => unpack(r.dir, join(home(), "view", project.repo.replace("/", "__"), piece.key), r.files);
+/** 합쳤을 때의 모습. 실행하지 않고 눈으로만 본다. 맡은 범위 밖의 파일은 놓지 않는다 */
+export const lay = (project, piece, r) => unpack(r.dir, join(home(), "view", project.repo.replace("/", "__"), piece.key), r.files.filter((f) => f.mine));
 
 export function report(piece, card, r, where) {
   const mark = `제출물-${randomBytes(6).toString("hex")}`;
@@ -157,7 +163,7 @@ export function report(piece, card, r, where) {
     const cut = f.text.slice(0, Math.max(0, Math.min(20_000, room))); room -= cut.length;
     return `### ${f.path}\n${cut}${cut.length < f.text.length ? `\n(${f.text.length}자 가운데 ${cut.length}자만 보여 줬어요. 나머지는 아래 폴더에서 읽으세요.)` : ""}`;
   }).join("\n\n");
-  const lines = (a, none) => (a.length ? a.map((x) => `- ${x}`).join("\n") : `- ${none}`);
+  const lines = (a, none) => (a.length ? [...a.slice(0, 30), ...(a.length > 30 ? [`그 밖에 ${a.length - 30}가지`] : [])].map((x) => `- ${x}`).join("\n") : `- ${none}`);
   return `'${piece.title}' 제출. 맡은 사람: ${piece.who} (GitHub ${piece.github}, 올린 사람과 같음을 확인함)
 확인 번호: ${r.pr.sha}
 

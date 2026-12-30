@@ -7,7 +7,7 @@ import { planSchema } from "../src/core/plan.mjs";
 import { checkPlan, preview } from "../src/core/check.mjs";
 import { keep, recall, trial } from "../src/save.mjs";
 import { render } from "../src/core/render.mjs";
-import { scan } from "../src/review.mjs";
+import { forAgent, scan } from "../src/review.mjs";
 import { clue } from "../src/finish.mjs";
 import { finishing, isSubmission } from "../src/core/workflow.mjs";
 
@@ -103,3 +103,8 @@ test("영어로 쓴 눈으로 볼 기준", () => { for (const c of ["The button 
 test("영어로 쓴 모호한 기준", () => { for (const c of ["The code is clean", "It handles errors properly", "The text reads naturally"]) { const p = english(); p.pieces[0].doneWhen.push({ check: c }); assert.match(checkPlan(p).warnings.join(), /판단이 달라요/); } });
 test("외국 전화번호", () => { for (const s of ["Call (212) 456-7890", "+44 20 7946 0958", "415-234-5678"]) failsEn((p) => { p.shared[0].content = s; }, /전화번호/); for (const s of ["000-123-4567", "2027-05-14", "v1.2.3-4567", "1-2-3", "212-555-0123", "10 + 20 300 400"]) { const p = english(); p.shared[0].content = s; assert.deepEqual(checkPlan(p).errors, [], s); } });
 test("제출서 제목", () => { for (const t of ["제출: a", "[범위 확인 필요] 제출: a", "Submission: a", "[Out of scope] Submission: a"]) assert.ok(isSubmission(t, "a")); for (const t of ["제출: ab", "Submission: b", "x Submission: a", "a"]) assert.ok(!isSubmission(t, "a")); });
+
+test("에이전트나 편집기가 읽는 설정 파일은 이 컴퓨터에 놓지 않는다", () => {
+  for (const p of [".claude/settings.json", "src/.claude/settings.json", ".mcp.json", ".codex/config.toml", ".vscode/tasks.json", "CLAUDE.md", "docs/Claude.local.md", "AGENTS.override.md", "a/../b", ".git/config", "GEMINI.md", ".cursorrules"]) assert.ok(forAgent(p), p);
+  for (const p of ["index.html", "src/timer.js", ".nojekyll", ".well-known/a.txt", "docs/about-claude.md", "a.b/c.d.js"]) assert.ok(!forAgent(p), p);
+});
