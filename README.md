@@ -4,7 +4,7 @@
 
 ## 한국어
 
-큰 프로젝트를 여러 사람이 한 조각씩 맡아, 각자 자기 Claude로 함께 만들게 해 주는 MCP예요. **프로젝트를 올리는 사람만** 설치하면 돼요. 조각을 맡는 사람은 이 MCP가 필요 없어요. Claude 유료 요금제와 GitHub 계정만 있으면 돼요.
+큰 프로젝트를 여러 사람이 한 조각씩 맡아, 각자 자기 AI로 함께 만들게 해 주는 MCP예요. **프로젝트를 올리는 사람만** 설치하면 돼요. 조각을 맡는 사람은 이 MCP가 필요 없어요. GitHub 계정과 Claude, Codex, Gemini 중 하나만 있으면 돼요.
 
 ### 필요한 것
 - [Node.js](https://nodejs.org) 20 이상, [Git](https://git-scm.com)
@@ -18,6 +18,10 @@ claude mcp add pumasi -s user -- npx -y github:woghks0524/pumasi-mcp
 Codex:
 ```sh
 codex mcp add pumasi -- npx -y github:woghks0524/pumasi-mcp
+```
+Gemini (Antigravity CLI):
+```sh
+agy mcp add pumasi -- npx -y github:woghks0524/pumasi-mcp
 ```
 새 대화를 열고 "품앗이에 로그인해 줘"라고 말하면 브라우저가 열려요. 번호가 같은지 보고 [연결하기]를 눌러요. MCP를 설치한 그 컴퓨터의 브라우저에서 눌러야 연결돼요. 남이 보낸 연결 주소는 누르지 마세요.
 
@@ -36,7 +40,7 @@ codex mcp add pumasi -- npx -y github:woghks0524/pumasi-mcp
 
 ## English
 
-Split a big project into pieces so several people can build it together, each with their own Claude. **Only the person posting a project** needs this MCP. People who take a piece don’t need it, just a paid Claude plan and a GitHub account.
+Split a big project into pieces so several people can build it together, each with their own AI. **Only the person posting a project** needs this MCP. People who take a piece don’t need it, just a GitHub account and one of Claude, Codex or Gemini.
 
 ### What you need
 - [Node.js](https://nodejs.org) 20 or later and [Git](https://git-scm.com)
@@ -50,6 +54,10 @@ claude mcp add pumasi -s user -- npx -y github:woghks0524/pumasi-mcp
 Codex:
 ```sh
 codex mcp add pumasi -- npx -y github:woghks0524/pumasi-mcp
+```
+Gemini (Antigravity CLI):
+```sh
+agy mcp add pumasi -- npx -y github:woghks0524/pumasi-mcp
 ```
 Open a new chat and say "Log in to Pumasi". Your browser opens. Check that the numbers match and press Connect. Do this in a browser on the same computer where you installed the MCP. Never press Connect on a link someone sent you.
 

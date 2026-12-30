@@ -1,7 +1,7 @@
 {
   "name": "pumasi-mcp",
-  "version": "0.7.0",
-  "description": "Split a big project into pieces and build it together, each person with their own Claude. 품앗이 MCP",
+  "version": "0.7.1",
+  "description": "Split a big project into pieces and build it together, each person with their own AI. 품앗이 MCP",
   "type": "module",
   "homepage": "https://pumasi-ai.vercel.app",
   "repository": {
