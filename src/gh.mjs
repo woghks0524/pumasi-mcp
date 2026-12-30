@@ -3,8 +3,8 @@ import { mkdir, access } from "node:fs/promises";
 import { join } from "node:path";
 import { home } from "./save.mjs";
 
-const run = (cmd, args, { cwd, input, buffer } = {}) => new Promise((ok, no) => {
-  const child = execFile(cmd, args, { cwd, maxBuffer: 50e6, timeout: 90_000, encoding: buffer ? "buffer" : "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GH_PROMPT_DISABLED: "1" } }, (e, out, err) => {
+const run = (cmd, args, { cwd, input, buffer, env } = {}) => new Promise((ok, no) => {
+  const child = execFile(cmd, args, { cwd, maxBuffer: 50e6, timeout: 90_000, encoding: buffer ? "buffer" : "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GH_PROMPT_DISABLED: "1", ...env } }, (e, out, err) => {
     if (!e) return ok(buffer ? out : out.trim());
     if (e.code === "ENOENT") return no(new Error(cmd === "git" ? "Git이 설치되어 있지 않아요. https://git-scm.com 에서 설치해 주세요." : "GitHub CLI(gh)가 설치되어 있지 않아요. https://cli.github.com 에서 설치한 뒤 'gh auth login'을 한 번 해 주세요."));
     no(new Error(`${cmd} ${args.slice(0, 2).join(" ")}: ${String(err).trim().slice(0, 600)}`));
