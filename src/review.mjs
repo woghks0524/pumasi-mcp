@@ -2,40 +2,16 @@ import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { HIDDEN, ORDERS, SECRETS } from "./core/check.mjs";
+import { scan, sift } from "./core/look.mjs";
 import { isSubmission } from "./core/workflow.mjs";
 import { api, gh, git, mirror, whoami } from "./gh.mjs";
 import { home } from "./save.mjs";
 import { update } from "./site.mjs";
 
-/** 막지는 않지만 승인 전에 꼭 읽어 봐야 하는 것. true면 게시자가 없어도 AI가 읽고 정할 수 있고, 나머지는 게시자가 봐야 한다 */
-const WATCH = [
-  [/\beval\s*\(|new Function\s*\(|(?<!\.)\bexec\s*\(|child_process|subprocess|os\.system|\bexecSync\b/, "글을 명령으로 바꿔 실행하는 코드"],
-  [/\bfetch\s*\(|XMLHttpRequest|WebSocket\s*\(|EventSource\s*\(|sendBeacon|axios|requests\.(get|post)|urllib|http\.request|\bimport\s*\(\s*["'`]https?:|\bfrom\s+["']https?:/i, "인터넷에 연결하는 코드"],
-  [/https?:\/\/(?!(www\.)?w3\.org|localhost|127\.0\.0\.1|example\.)/i, "인터넷 주소", true],
-  [/process\.env|os\.environ|document\.cookie|navigator\.(geolocation|mediaDevices|clipboard|serviceWorker)/, "비밀값이나 기기 기능을 쓰는 코드"],
-  [/localStorage|sessionStorage|indexedDB/, "이 기기에 저장하는 코드", true],
-  [/<script[^>]+src=\s*["']?(https?:)?\/\/|<iframe|document\.write|javascript:|new Image\b|\.src\s*=|<form[^>]+action=/i, "바깥 것을 불러오거나 내보낼 수 있는 곳"],
-  [/<script[^>]+src=|innerHTML|insertAdjacentHTML|dangerouslySetInnerHTML/i, "코드를 끼워 넣을 수 있는 곳", true],
-  [/[A-Za-z0-9+/=]{400,}|(\\x[0-9a-f]{2}){20,}/i, "사람이 읽을 수 없게 뭉쳐 놓은 글자"],
-];
-
-/** 글 하나를 살핀다. stop은 승인을 막고 watch는 알려만 준다. ask는 watch 가운데 게시자가 직접 봐야 하는 것 */
-export function scan(path, text) {
-  const stop = [], watch = [], ask = [];
-  if (HIDDEN.test(text)) stop.push(`${path}: 눈에 안 보이는 글자`);
-  for (const [re, what] of SECRETS) if (re.test(text)) stop.push(`${path}: ${what}로 보이는 것`);
-  for (const [re, what] of ORDERS) if (re.test(text)) stop.push(`${path}: ${what}`);
-  for (const [re, what, ai] of WATCH) if (re.test(text)) { watch.push(`${path}: ${what}`); if (!ai) ask.push(`${path}: ${what}`); }
-  if (/\.(m?js|ts|py|html|css)$/.test(path) && text.split("\n").some((l) => l.length > 1000)) { const x = `${path}: 한 줄이 너무 길어서 읽기 어려운 코드`; watch.push(x); ask.push(x); }
-  return { stop, watch, ask };
-}
+export { scan };
 
 /** 이 컴퓨터의 에이전트나 편집기가 설정이나 지시로 읽는 파일. 남이 낸 것이 이 컴퓨터의 폴더에 놓이면 안 된다 */
 export const forAgent = (path) => /(^|\/)(?!\.(well-known\/|nojekyll$|htaccess$))\.|(^|\/)(claude|agents|gemini)(\.[^/]*)?\.md$/i.test(path);
-/** 남이 지은 파일 이름은 자료 표시 밖에도 나오므로, 말을 적지 못하게 영어 이름만 짧게 남긴다 */
-const shown = (path) => path.replace(/[^\w./-]/g, "?").slice(0, 80);
-
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => a?.toLowerCase() === b?.toLowerCase();
 /** 게시자가 직접 맡은 조각인지. 다른 사람은 자기 GitHub의 복사본에서 만들어서 길이 다르다 */
@@ -124,26 +100,18 @@ export async function inspect(project, piece, waitMs = 40_000) {
   const allowed = new Set([...(await show(`main:pieces/${piece.key}.files`)).toString("utf8").split("\n").filter(Boolean), `submissions/${piece.key}.md`]);
   const base = await git(dir, ["merge-base", "main", head]);
   const raw = await git(dir, ["diff", "--raw", "--no-renames", "--abbrev=40", base, head]);
-  const stop = [], watch = [], ask = [], files = [];
+  const changes = [], odd = [];
   for (const line of raw.split("\n").filter(Boolean)) {
     const [, mode, , blob, kind, path] = /^:\d+ (\d+) (\S+) (\S+) (\w)\t(.+)$/.exec(line) ?? [];
-    if (!path) { stop.push("읽을 수 없는 변경이 있어요"); continue; }
-    const name = shown(path), mine = allowed.has(path);
-    if (!mine) stop.push(`${name}: 맡은 범위 밖`);
-    if (kind === "D") { stop.push(`${name}: 파일을 지웠어요`); continue; }
-    if (mode !== "100644") stop.push(`${name}: 보통 파일이 아니에요`);
-    const data = await show(`${head}:${path}`), binary = data.includes(0);
-    if (data.length > 5e6) stop.push(`${name}: 5MB가 넘어요`);
-    const text = binary ? null : data.toString("utf8");
-    if (text) { const s = scan(name, text); stop.push(...s.stop); watch.push(...s.watch); ask.push(...s.ask); } else watch.push(`${name}: 글이 아닌 파일이라 내용을 읽지 못했어요`);
-    files.push({ path, blob, data, text, mine });
+    if (!path) odd.push("읽을 수 없는 변경이 있어요");
+    else changes.push({ path, blob, gone: kind === "D", plain: mode === "100644", data: kind === "D" ? null : await show(`${head}:${path}`) });
   }
-  const missing = [...allowed].filter((p) => !files.some((f) => f.path === p));
+  const { stop, watch, ask, files, missing } = sift(changes, allowed); stop.push(...odd);
   // 막는 문제가 있는 제출은 원본에 옮기지 않는다
   if (!own) pr = stop.length || !files.length ? { number: null, sha: head, others: [] } : await carry(project, piece, dir, files, waitMs);
   const test = own || pr.number ? await lastTest(project, pr.sha) : null;
   const tests = !own && stop.length ? "막는 문제가 있어서 돌리지 않았어요" : !test ? (own ? "아직 안 돌았어요" : "돌고 있어요") : test.status !== "completed" ? "돌고 있어요" : { success: "통과", failure: "실패", skipped: "맡은 범위를 벗어나서 돌리지 않았어요" }[test.conclusion] ?? test.conclusion;
-  return { pr, files, missing, stop: [...new Set(stop)], watch: [...new Set(watch)], ask: [...new Set(ask)], tests, dir };
+  return { pr, files, missing, stop, watch, ask, tests, dir };
 }
 
 /** 원본과 더할 파일을 폴더로 꺼낸다. 이 컴퓨터의 에이전트가 규칙으로 읽을 파일은 뺀다 */

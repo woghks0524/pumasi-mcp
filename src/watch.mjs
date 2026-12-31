@@ -1,24 +1,17 @@
 import { mkdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { approve } from "./approve.mjs";
+import { gate } from "./core/look.mjs";
 import { complete, sound } from "./finish.mjs";
 import { api, git } from "./gh.mjs";
-import { judge, question, ROOM } from "./judge.mjs";
+import { judge, question } from "./judge.mjs";
+import { link } from "./link.mjs";
 import { inspect, tidy } from "./review.mjs";
 import { home } from "./save.mjs";
 import { call, project as fresh, update } from "./site.mjs";
 
+export { gate };
 const MIN = 60_000;
-/** 프로그램으로 볼 수 있는 것부터 가린다. 여기서 걸리면 AI에게 묻지도 승인하지도 않는다. null이면 AI가 읽어 볼 차례 */
-export function gate(r) {
-  if (r.stop.length) return "stop";
-  if (!r.files.length) return "missing";
-  if (/돌고 있어요|안 돌았어요/.test(r.tests)) return "wait";
-  if (r.tests !== "통과") return "tests";
-  if (r.missing.length) return "missing";
-  if (r.ask.length || r.files.some((f) => f.text === null) || r.files.reduce((n, f) => n + f.text.length, 0) > ROOM) return "watch";
-  return null;
-}
 /** 게시자가 보면 승인할 수 있는 까닭. 나머지는 고쳐야 한다 */
 const CAN = ["watch", "ai", "noai"];
 const tries = new Map(); // AI가 답하지 못한 횟수
@@ -63,6 +56,8 @@ export async function round(host, ask, beat = async () => {}) {
   let next = 30;
   for (const p of all) {
     if (p.pieces.some((x) => x.status === "doing" || x.status === "submitted")) next = Math.min(next, 10);
+    if (p.remote === false) next = Math.min(next, 10); // 웹에서 허락하면 곧 마무리한다
+    if (p.app) await link(p).catch(() => {});
     await tidy(p).catch(() => {});
     for (const piece of p.pieces.filter((x) => x.status === "submitted")) {
       await beat();

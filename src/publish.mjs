@@ -9,7 +9,7 @@ import { write } from "./save.mjs";
 import { call, update } from "./site.mjs";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const RULES = {
+export const RULES = {
   name: "품앗이 원본 보호", target: "branch", enforcement: "active",
   conditions: { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } },
   rules: [{ type: "deletion" }, { type: "non_fast_forward" }, { type: "pull_request", parameters: { required_approving_review_count: 1, dismiss_stale_reviews_on_push: true, require_code_owner_review: true, require_last_push_approval: false, required_review_thread_resolution: false } }],

@@ -1,6 +1,6 @@
 {
   "name": "pumasi-mcp",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Split a big project into pieces and build it together, each person with their own AI. 품앗이 MCP",
   "type": "module",
   "homepage": "https://pumasi-ai.vercel.app",

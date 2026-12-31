@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const SHAPE = JSON.stringify({ type: "object", properties: { ok: { type: "boolean" }, why: { type: "string" } }, required: ["ok", "why"], additionalProperties: false });
-export const ROOM = 150_000; // 한 번에 다 읽힐 수 있는 글자 수. 넘으면 게시자에게 넘긴다
 
 /** 제출을 읽을 AI에게 줄 글. 남이 쓴 것은 모두 표시 안에만 둔다 */
 export function question({ piece, card, files, watch, records, lang }) {

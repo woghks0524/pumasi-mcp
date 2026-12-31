@@ -1,13 +1,15 @@
 import { randomBytes } from "node:crypto";
 import { copyFile, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, extname, join } from "node:path";
+import { dirname, join } from "node:path";
+import { assets } from "./core/look.mjs";
 import { SITE } from "./core/render.mjs";
 import { api, gh, git, mirror } from "./gh.mjs";
 import { unpack, scan } from "./review.mjs";
 import { home } from "./save.mjs";
 import { project as fresh, update } from "./site.mjs";
 
+export { assets };
 const NONE = "계획에 적혀 있지 않아 돌리지 않음";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -79,12 +81,6 @@ export async function gather(project, waitMs = 45_000) {
 
 /** 사람이 더 볼 것 없이 최종 파일로 내줄 수 있는지 */
 export const sound = (r) => !r.waiting && !r.empty.length && !r.stop.length && [r.test, r.build].every((x) => x === "통과" || x === NONE);
-
-/** GitHub는 첨부 이름의 한글을 지우므로 주소에는 영어 이름을 쓰고, 원래 이름은 따로 보여 준다 */
-export const assets = (built) => built.map((f, i) => {
-  const name = basename(f.path), plain = /^[\w-][\w.-]*$/.test(name) && built.findIndex((x) => basename(x.path).toLowerCase() === name.toLowerCase()) === i;
-  return { ...f, name, as: plain ? name : `final-${i + 1}${/^\.\w+$/.test(extname(name)) ? extname(name) : ""}` };
-});
 
 /** 최종 파일을 누구나 받을 수 있게 저장소의 내려받기에 올리고 웹앱에 적는다. 묶은 파일이 없으면 전체를 한 번에 받는 주소를 쓴다. 여러 번 불러도 하나다 */
 async function deliver(p, r) {
