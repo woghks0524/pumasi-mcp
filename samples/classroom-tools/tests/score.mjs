@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createScore, mount } from "../src/score.js";
+import { screen } from "./screen.mjs";
+const view = (s) => s.list().map((x) => [x.team, x.points, x.rank]);
+test("처음에는 모두 0점, 공동 1등", () => assert.deepEqual(view(createScore(["가", "나"])), [["가", 0, 1], ["나", 0, 1]]));
+test("점수 순서와 공동 등수", () => { const s = createScore(["가", "나", "다"]); s.add("나", 2); s.add("다", 2); s.add("가", 1); assert.deepEqual(view(s), [["나", 2, 1], ["다", 2, 1], ["가", 1, 3]]); });
+test("빼기와 되돌리기", () => { const s = createScore(["가", "나"]); s.undo(); s.add("가", 3); s.add("가", -1); assert.equal(s.list()[0].points, 2); s.undo(); assert.equal(s.list()[0].points, 3); });
+test("없는 모둠은 무시한다", () => { const s = createScore(["가"]); s.add("가", 1); s.add("하", 5); s.undo(); assert.deepEqual(view(s), [["가", 0, 1]]); });
+screen(mount, "점수판");

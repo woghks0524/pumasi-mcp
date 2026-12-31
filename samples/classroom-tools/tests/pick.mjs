@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createPicker, mount } from "../src/pick.js";
+import { names, screen, seq } from "./screen.mjs";
+test("모두 한 번씩만 뽑힌다", () => { const p = createPicker(names, seq(1)), got = names.map(() => p.next()); assert.deepEqual([...got].sort(), [...names].sort()); assert.equal(p.next(), null); assert.equal(p.left(), 0); });
+test("남은 수와 처음으로", () => { const p = createPicker(names, seq(2)); assert.equal(p.left(), 7); p.next(); assert.equal(p.left(), 6); p.reset(); assert.equal(p.left(), 7); });
+test("순서가 늘 같지 않다", () => { const run = (s) => { const p = createPicker(names, seq(s)); return names.map(() => p.next()).join(); }; assert.ok(new Set([1, 2, 3, 4, 5].map(run)).size > 1); });
+test("받은 배열을 바꾸지 않는다", () => { const a = [...names]; createPicker(a, seq(3)).next(); assert.deepEqual(a, names); });
+test("아무도 없을 때", () => assert.equal(createPicker([]).next(), null));
+screen(mount, "발표자 뽑기");

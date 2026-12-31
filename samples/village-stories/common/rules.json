@@ -1,0 +1,52 @@
+{
+  "stories/spring.md": {
+    "headings": [
+      "사라진 도서 버스",
+      "하나",
+      "둘",
+      "셋"
+    ],
+    "min": 1500,
+    "max": 2800
+  },
+  "stories/summer.md": {
+    "headings": [
+      "등대의 고장 난 불빛",
+      "하나",
+      "둘",
+      "셋"
+    ],
+    "min": 1500,
+    "max": 2800
+  },
+  "stories/autumn.md": {
+    "headings": [
+      "빵집의 비밀 손님",
+      "하나",
+      "둘",
+      "셋"
+    ],
+    "min": 1500,
+    "max": 2800
+  },
+  "stories/winter.md": {
+    "headings": [
+      "눈 속의 발자국",
+      "하나",
+      "둘",
+      "셋"
+    ],
+    "min": 1500,
+    "max": 2800
+  },
+  "stories/again.md": {
+    "headings": [
+      "소나무 아래 편지",
+      "하나",
+      "둘",
+      "셋"
+    ],
+    "min": 1500,
+    "max": 2800
+  }
+}
